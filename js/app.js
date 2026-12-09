@@ -300,8 +300,8 @@ function setLayout(wide,r){$("#app").classList.toggle("wide",wide);document.body
 function route(){const h=location.hash||"#home";let m;
  $$("[data-stp]").forEach(el=>ST.stop(el));
  const priv=/^#(l-|progress|mastery|placement|review)/.test(h);
- if(AUTHMODE&&!AUTHREADY&&priv){cur=null;curL=null;setLayout(true,"");$("#main").innerHTML=WRAP(`<p class="lead">Checking your sign-in&hellip;</p>`,960);header();return;}
- if(AUTHMODE&&!USER&&priv){cur=null;curL=null;setLayout(true,"");renderLogin("Sign in or create a free account to open lessons and save your progress.");header();window.scrollTo(0,0);return;}
+ if(AUTHMODE&&CFG.requireLogin&&!AUTHREADY&&priv){cur=null;curL=null;setLayout(true,"");$("#main").innerHTML=WRAP(`<p class="lead">Checking your sign-in&hellip;</p>`,960);header();return;}
+ if(AUTHMODE&&CFG.requireLogin&&!USER&&priv){cur=null;curL=null;setLayout(true,"");renderLogin("Sign in or create a free account to open lessons and save your progress.");header();window.scrollTo(0,0);return;}
  if(h==="#login"){cur=null;curL=null;setLayout(true,"");renderLogin();}
  else if(h==="#mastery"){cur=null;curL=null;setLayout(true,"mastery");renderMastery();}
  else if(h==="#placement"){cur=null;curL=null;setLayout(true,"mastery");renderPlacement();}
@@ -613,9 +613,9 @@ async function initSB(){fetch(CFG.supabaseUrl.replace(/\/$/,"")+"/auth/v1/settin
  }catch{AUTHREADY=true;setSync("Login unavailable");route();}}
 const nameOf=u=>(u&&(u.user_metadata&&(u.user_metadata.name||u.user_metadata.full_name)||u.email||"")).trim();
 function renderAccount(){const a=$("#acct");if(!a)return;if(!AUTHMODE){a.innerHTML="";return;}
- a.innerHTML=USER?`<span class="avatar" title="${esc(nameOf(USER))}">${esc((nameOf(USER)[0]||"?").toUpperCase())}</span><button class="sm" data-act="signout">Sign out</button>`:`<a class="btn pri sm" href="#login">Sign in</a>`;}
+ a.innerHTML=USER?`<span class="avatar" title="${esc(nameOf(USER))}">${esc((nameOf(USER)[0]||"?").toUpperCase())}</span><button class="sm" data-act="signout">Sign out</button>`:`<a class="btn sm" href="#login" title="Optional - sync progress across devices">Sign in to sync</a>`;}
 function renderLogin(msg){const art=`<div class="stp-art" style="max-width:260px">${ART.unlock}</div>`;
- $("#main").innerHTML=`<section class="band mhero authband"><div class="wrap authwrap"><div><p class="kick">FDE Path Academy</p><h1>${RECOVERY?"Set a new password":AUTHMODE?"Sign in to keep learning":"Login isn't switched on yet"}</h1><p class="lead">Your progress, streak, XP, mastery map and mentor reviews are saved to your account, so you can learn on your laptop and your phone.</p>${art}</div>
+ $("#main").innerHTML=`<section class="band mhero authband"><div class="wrap authwrap"><div><p class="kick">FDE Path Academy</p><h1>${RECOVERY?"Set a new password":AUTHMODE?"Sign in to keep learning":"Login isn't switched on yet"}</h1><p class="lead">Signing in is optional. Without it, everything works and your progress is saved in this browser. Sign in only if you want your progress on your laptop and your phone, and to use the AI tutor.</p><div class="acts"><a class="btn" href="#home">Continue without signing in &rarr;</a></div>${art}</div>
  ${RECOVERY?`<form class="authc" id="recf"><label class="fld">New password<input name="password" type="password" required minlength="8" autocomplete="new-password"></label><button class="pri" type="submit">Save new password</button><p class="authmsg" aria-live="polite">${esc(msg||"")}</p></form>`
  :AUTHMODE?`<form class="authc" id="authf" data-m="in"><div class="seg" style="margin:0 0 6px"><button type="button" class="on" data-act="authmode" data-m="in">Sign in</button><button type="button" data-act="authmode" data-m="up">Create account</button></div>
   <label class="fld" data-name hidden>Your name<input name="name" autocomplete="name"></label>
@@ -632,9 +632,9 @@ document.addEventListener("submit",async e=>{const f=e.target;if(f.id!=="authf"&
  if(APIMODE){try{const up=f.dataset.m==="up";const d=await apiReq(up?"/api/signup":"/api/login",{method:"POST",body:JSON.stringify(up?{name:v.name||"",email:v.email,password:v.password,invite:v.invite||""}:{email:v.email,password:v.password})});
   tokSet(d.token);authMsg("");await onSession({user:d.user});}catch(err){authMsg(err.message||"Something went wrong. Try again.");}go.disabled=false;return;}
  try{if(f.id==="recf"){const {error}=await SB.auth.updateUser({password:v.password});if(error)throw error;RECOVERY=false;authMsg("Password saved.");location.hash="home";}
-  else if(f.dataset.m==="up"){const {data,error}=await SB.auth.signUp({email:v.email,password:v.password,options:{data:{name:v.name||""},emailRedirectTo:redirect()}});if(error)throw error;if(!data.session)authMsg("Check your email and click the link to confirm your account, then sign in.");}
+  else if(f.dataset.m==="up"){const {data,error}=await SB.auth.signUp({email:v.email,password:v.password,options:{data:{name:v.name||""},emailRedirectTo:redirect()}});if(error)throw error;if(!data.session){const r=await SB.auth.signInWithPassword({email:v.email,password:v.password});if(r.error)authMsg("Account created. Check your email and click the link to confirm it, then sign in here.");}}
   else{const {error}=await SB.auth.signInWithPassword({email:v.email,password:v.password});if(error)throw error;}}
- catch(err){authMsg(err&&err.message?err.message:"Something went wrong. Try again.");}go.disabled=false;});
+ catch(err){const m=err&&err.message||"";authMsg(/invalid login/i.test(m)?"Wrong email or password. Tip: you can keep learning without signing in.":/rate limit/i.test(m)?"Too many emails sent - please try again in an hour.":(m||"Something went wrong. Try again."));}go.disabled=false;});
 
 /* ---------- XP ---------- */
 function addXP(n,why){P.xp=(+P.xp||0)+n;save();header();const x=document.createElement("div");x.className="xpop";x.textContent=`+${n} XP${why?" · "+why:""}`;document.body.append(x);setTimeout(()=>x.remove(),1600);}
