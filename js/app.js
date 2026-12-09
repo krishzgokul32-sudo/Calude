@@ -308,6 +308,7 @@ function route(){const h=location.hash||"#home";let m;
  else if((m=/^#pr-([\w-]+)$/.exec(h))&&LABS.PROBLEMS.some(p=>p.id===m[1])){cur=null;curL=null;setLayout(true,"practice");renderProblem(LABS.PROBLEMS.find(p=>p.id===m[1]));}
  else if(h==="#cards"){cur=null;curL=null;setLayout(true,"cards");renderCards();}
  else if(h==="#papers"){cur=null;curL=null;setLayout(true,"papers");renderPapers();}
+ else if(h==="#theatre"){cur=null;curL=null;setLayout(true,"theatre");renderTheatre();}
  else if((m=/^#cert-(\d+)$/.exec(h))&&+m[1]>=1&&+m[1]<=COURSE.length){cur=null;curL=null;setLayout(true,"progress");renderCert(+m[1]-1);}
  else if(h==="#mastery"){cur=null;curL=null;setLayout(true,"mastery");renderMastery();}
  else if(h==="#placement"){cur=null;curL=null;setLayout(true,"mastery");renderPlacement();}
@@ -513,7 +514,7 @@ const HOWSTEPS=[
  {t:"High level",d:"Start with the animated visual journey, the architecture diagrams, key insights and the glossary. Get the big picture before you write any code.",art:ART.eye},
  {t:"Under the hood",d:"Go through the concepts in depth, with runnable Python examples you can change and run right in the page.",art:ART.wrench},
  {t:"Build & debug",d:"Follow the step-by-step build, then fix real beginner bugs in the debugging lab.",art:ART.bug},
- {t:"Visualize",d:"Press **Visualize** on any code to step through it line by line and watch every variable change.",art:ART.loop},
+ {t:"Visualize in 2D and 3D",d:"Press **Visualize** on any code to step through it line by line, then **3D view** to watch the flow, conditions and variables as an animated 3D scene.",art:ART.loop},
  {t:"Prove it",d:"Answer 5 interview questions out loud or in writing, submit your assignment for code review, and pass the assessment.",art:ART.mic},
  {t:"Interactive cards",d:"Bite-size cards, one idea per screen, each with a quick tap-to-answer check. Wrong answers get a nudge, not a penalty.",art:ART.shapes},
  {t:"Unlock the next lesson",d:"When the checklist is complete, the next lesson unlocks. No skipping, so every skill builds on the one before.",art:ART.unlock}];
@@ -536,6 +537,7 @@ function renderHome(){const d=doneCount(),p=pctAll(),nx=nextLesson();const atl=[
  <section class="band" style="padding-top:0"><div class="wrap"><p class="kick">Practice hub</p><h2>Practise like the real job</h2><p class="lead">Hands-on labs that check what your code actually does - not what you typed.</p><div class="grid3">
   <a class="tcard reveal" href="#sql"><span class="tico">${TICON[1]}</span><h3>SQL Lab</h3><p style="margin:0;color:var(--mut)">${LABS.SQLEX.length} exercises on a freight database: shipments, invoices, carriers. Run queries and check results.</p><div class="pmeta"><span>${Object.values(P.sql||{}).filter(Boolean).length} of ${LABS.SQLEX.length} solved</span></div></a>
   <a class="tcard reveal" href="#practice"><span class="tico">${TICON[0]}</span><h3>Coding practice</h3><p style="margin:0;color:var(--mut)">${LABS.PROBLEMS.length} interview problems with hidden tests, step-by-step hints and brute-force vs optimal solutions.</p><div class="pmeta"><span>${Object.values(P.prac||{}).filter(s=>s.solved).length} of ${LABS.PROBLEMS.length} solved</span></div></a>
+  <a class="tcard reveal" href="#theatre"><span class="tico">${TICON[3]}</span><h3>3D Code Theatre</h3><p style="margin:0;color:var(--mut)">Watch every line, condition and variable run as an animated 3D scene - loops, ifs, functions and all.</p><div class="pmeta"><span>5 guided examples + your own code</span></div></a>
   <a class="tcard reveal" href="#cards"><span class="tico">${TICON[2]}</span><h3>Flashcards</h3><p style="margin:0;color:var(--mut)">Every glossary term as flip cards with spaced repetition, a Learn quiz and a Match game.</p><div class="pmeta"><span>${glossItems().length} terms</span></div></a>
  </div></div></section>
  <section class="band atlband"><div class="wrap"><p class="kick">The tracks</p><h2>Seven tracks, one career path</h2><p class="lead">Think of a metro map: each track is a line, each module a station. Finish one to reach the next.</p><div class="grid3">${trackCards()}</div></div></section>
@@ -770,7 +772,15 @@ def __viz(src, stdin_text):
         if event in ("line", "return", "exception"):
             loc = {k: safe(v) for k, v in frame.f_locals.items()
                    if not k.startswith("__") and k != "input" and not isinstance(v, (types.FunctionType, types.ModuleType, type))}
-            steps.append({"l": frame.f_lineno, "e": event, "f": frame.f_code.co_name, "v": loc, "o": len(buf.getvalue())})
+            d = 0; fr = frame
+            while fr is not None:
+                if fr.f_code.co_filename == "main.py":
+                    d += 1
+                fr = fr.f_back
+            item = {"l": frame.f_lineno, "e": event, "f": frame.f_code.co_name, "v": loc, "o": len(buf.getvalue()), "d": d}
+            if event == "return":
+                item["r"] = safe(arg)
+            steps.append(item)
             if len(steps) >= 1500:
                 raise RuntimeError("Stopped after 1,500 steps - try a smaller example")
         return tr
@@ -808,7 +818,7 @@ async function vizStart(ed){const {code,stdin}=edVals(ed);let box=$(".viz",ed);
  if(!d){box.innerHTML=`<p class="vz-load">${esc(out||"Could not trace this code.")}</p>`;return;}
  if(!d.steps.length){box.innerHTML=`<p class="vz-load">${esc(d.err||"Nothing to step through.")}</p>`;return;}
  VIZ[ed.dataset.ed]={code,steps:d.steps,out:d.out,i:0,speed:1,err:d.err};
- box.innerHTML=`<div class="vz-bar"><b>Step-by-step</b><span class="vz-frame"></span><span class="sp"></span><button data-act="vzclose" aria-label="Close visualizer">Close</button></div>
+ box.innerHTML=`<div class="vz-bar"><b>Step-by-step</b><span class="vz-frame"></span><span class="sp"></span><button class="vz3d" data-act="viz3d" title="Watch it as an animated 3D scene">3D view</button><button data-act="vzclose" aria-label="Close visualizer">Close</button></div>
  <div class="vz-ctl"><button data-act="vzfirst" aria-label="First step">&laquo;</button><button data-act="vzprev" aria-label="Previous step">&lsaquo; Back</button><button class="run" data-act="vzplay">Play</button><button data-act="vznext" aria-label="Next step">Next &rsaquo;</button><button data-act="vzlast" aria-label="Last step">&raquo;</button>
  <select class="vz-speed" aria-label="Speed"><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option></select><span class="vz-pos"></span></div>
  <input class="vz-range" type="range" min="0" value="0" aria-label="Step">
@@ -984,6 +994,62 @@ Object.assign(acts,{
  async ppexplain(b){const c=b.closest("[data-pid]"),x=LABS.PAPERS.find(p=>p.id===c.dataset.pid),box=$("[data-pe]",c);box.hidden=false;box.textContent="The tutor is reading...";b.disabled=true;
   try{const ai=await getAI();if(!ai)throw {code:"none"};const t=await ai.text([{role:"user",content:`Explain the AI paper "${x.t}" (${x.a}, ${x.y}, arXiv ${x.id}) to a beginner who works in logistics and SAP support and is training to be a Forward Deployed AI Engineer. Use simple English, under 150 words: 1) the problem, 2) the key idea with an everyday analogy, 3) one way it shows up in real customer projects. If you are not sure about a detail, say so instead of guessing.`}]);box.innerHTML=`<b>Explained simply</b>${md(t)}`;}
   catch(e){box.textContent=aiErr(e);}b.disabled=false;}
+});
+
+
+/* ---------- 3D Code Theatre page ---------- */
+const TH_PRESETS=[
+ {t:"Decisions: if / elif / else",d:"Watch the condition gate turn green or red, and the runner skip the blocks that do not run.",code:`days_overdue = 75
+if days_overdue > 60:
+    status = "Escalate"
+elif days_overdue > 30:
+    status = "Reminder"
+else:
+    status = "OK"
+print(status)`},
+ {t:"for loop: count overdue invoices",d:"The runner loops back up for every invoice; the counter block flashes each time it changes.",code:`invoice_days = [12, 45, 61, 5]
+overdue = 0
+for days in invoice_days:
+    if days > 30:
+        overdue += 1
+print("Overdue:", overdue)`},
+ {t:"while loop: retry a carrier API",d:"See the loop check go True, True, then False - and why a while loop needs an exit.",code:`attempt = 1
+connected = False
+while not connected and attempt <= 3:
+    print("Calling API, attempt", attempt)
+    if attempt == 3:
+        connected = True
+    attempt += 1
+print("Connected!" if connected else "Failed")`},
+ {t:"Functions: freight with GST",d:"A call opens a new platform for the function's own variables; return closes it and hands back the value.",code:`def freight(weight_kg, rate):
+    base = weight_kg * rate
+    gst = base * 0.18
+    return round(base + gst, 2)
+
+total = freight(250, 85)
+print("Total:", total)`},
+ {t:"Lists & dicts: group shipments by route",d:"Watch the dictionary grow one shipment at a time.",code:`shipments = [("S1", "MAA-BLR"), ("S2", "BOM-DXB"), ("S3", "MAA-BLR")]
+routes = {}
+for sid, route in shipments:
+    routes.setdefault(route, []).append(sid)
+print(routes)`}];
+let THI=0;
+function renderTheatre(){const p=TH_PRESETS[THI];
+ $("#main").innerHTML=`<section class="band hero th-hero"><div class="wrap"><div><p class="kick">3D Code Theatre</p><h1>Watch your code come alive</h1><p class="sub">Every line is a block, a glowing runner follows the flow, conditions light up green or red, and variables live on 3D shelves. Pick an example or paste your own code, then press Play.</p></div><div class="stp-art th-art">${ART.loop}</div></div></section>
+ ${WRAP(`<div class="acts" style="margin:0 0 14px">${TH_PRESETS.map((x,i)=>`<button class="sm ${i===THI?"pri":""}" data-act="thpick" data-i="${i}">${esc(x.t)}</button>`).join("")}</div>
+ <p class="lead" style="margin:0 0 10px">${esc(p.d)}</p>
+ ${editor("th-ed",p.code,"")}
+ <div class="acts"><button class="pri" data-act="th3d">Play in 3D &#9656;</button><span class="sq-meta">Tip: every Visualize panel in the lessons also has a <b>3D view</b> button.</span></div>
+ <div id="thbox" style="margin-top:16px"></div>`,1180)}`;}
+async function play3D(box,ed){const {code,stdin}=edVals(ed);box.innerHTML='<p class="lead">Tracing your code&hellip;</p>';markDay();
+ const out=await runPy(code,stdin,TRACER);const d=lastMarker(out,"__VIZ__");
+ if(!d){box.innerHTML=`<div class="sq-err">${esc(out||"Could not trace this code.")}</div>`;return;}
+ if(!window.FDE3D){box.innerHTML='<p class="lead">The 3D engine did not load. Refresh the page and try again.</p>';return;}
+ await FDE3D.mount(box,{code,steps:d.steps,out:d.out,err:d.err});if(!P.th3d){P.th3d=1;addXP(10,"3D theatre");save();}}
+Object.assign(acts,{
+ viz3d(b){const ed=b.closest(".ed"),V=VIZ[ed.dataset.ed];if(!V)return;vizStop(ed);if(!window.FDE3D){toast("The 3D engine did not load - refresh and try again.");return;}FDE3D.openModal({code:V.code,steps:V.steps,out:V.out,err:V.err,start:V.i});},
+ thpick(b){THI=+b.dataset.i;renderTheatre();},
+ th3d(){play3D($("#thbox"),$('.ed[data-ed="th-ed"]'));$("#thbox").scrollIntoView({behavior:"smooth",block:"start"});}
 });
 
 /* ---------- start ---------- */
