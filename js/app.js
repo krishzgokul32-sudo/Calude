@@ -65,7 +65,7 @@ const RUNNER=$("#runner").textContent;
 const PY={w:null,ready:false,mode:"worker",q:new Map(),n:0,boot:null,main:null};
 function bootWorker(){return new Promise((res,rej)=>{
  const src=`importScripts("${PYURL}");let py,runner="";const ready=loadPyodide().then(p=>{py=p;postMessage({t:"ready"})}).catch(e=>postMessage({t:"fail",e:String(e)}));
-onmessage=async e=>{const m=e.data;if(m.t==="runner"){runner=m.src;return}try{await ready;try{await py.loadPackagesFromImports(m.code)}catch(x){}postMessage({t:"start",id:m.id});py.globals.set("__src",m.code);py.globals.set("__stdin",m.stdin||"");const out=py.runPython(runner);postMessage({t:"done",id:m.id,out:String(out)})}catch(err){postMessage({t:"done",id:m.id,out:"Runner error: "+err})}}`;
+onmessage=async e=>{const m=e.data;if(m.t==="runner"){runner=m.src;return}try{await ready;try{await py.loadPackagesFromImports(m.code)}catch(x){}postMessage({t:"start",id:m.id});py.globals.set("__src",m.code);py.globals.set("__stdin",m.stdin||"");const out=py.runPython(m.runner||runner);postMessage({t:"done",id:m.id,out:String(out)})}catch(err){postMessage({t:"done",id:m.id,out:"Runner error: "+err})}}`;
  let w;try{w=new Worker(URL.createObjectURL(new Blob([src],{type:"text/javascript"})));}catch(e){rej(e);return;}
  PY.w=w;w.postMessage({t:"runner",src:RUNNER});
  w.onmessage=e=>{const m=e.data;
@@ -79,10 +79,10 @@ async function bootMain(){await new Promise((res,rej)=>{const s=document.createE
 function ensurePy(){if(PY.ready)return Promise.resolve();if(!PY.boot){setPy("Python: loading...");PY.boot=bootWorker().catch(()=>bootMain()).catch(e=>{PY.boot=null;setPy("Python unavailable");throw e;});}return PY.boot;}
 function killRun(id){const j=PY.q.get(id);try{PY.w.terminate()}catch{}PY.w=null;PY.ready=false;PY.boot=null;
  for(const [k,o] of PY.q){clearTimeout(o.timer);o.res(k===id?"Stopped after 10 seconds - your code is probably stuck in a loop that never ends.\nCheck that your while condition can become False.":"Stopped.");}PY.q.clear();ensurePy().catch(()=>{});}
-async function runPy(code,stdin){
+async function runPy(code,stdin,rsrc){
  try{await ensurePy();}catch{return "Python couldn't start in this view. Reload the page, or run this code in VS Code on your laptop.";}
- if(PY.mode==="main"){try{try{await PY.main.loadPackagesFromImports(code)}catch{}PY.main.globals.set("__src",code);PY.main.globals.set("__stdin",stdin||"");return String(PY.main.runPython(RUNNER));}catch(e){return "Runner error: "+e;}}
- return new Promise(res=>{const id=++PY.n;PY.q.set(id,{res});PY.w.postMessage({id,code,stdin});});}
+ if(PY.mode==="main"){try{try{await PY.main.loadPackagesFromImports(code)}catch{}PY.main.globals.set("__src",code);PY.main.globals.set("__stdin",stdin||"");return String(PY.main.runPython(rsrc||RUNNER));}catch(e){return "Runner error: "+e;}}
+ return new Promise(res=>{const id=++PY.n;PY.q.set(id,{res});PY.w.postMessage({id,code,stdin,runner:rsrc});});}
 const isErr = out=>/Traceback \(most recent|^\w*Error:|Runner error|Stopped after|Output limit/m.test(out);
 function evalChecks(out,checks){const res=[];if(isErr(out))res.push({ok:false,t:"Code must run without errors"});
  for(const c of (checks||[])){if(c.inc!=null)res.push({ok:out.includes(c.inc),t:`Output contains "${c.inc}"`});
@@ -99,9 +99,9 @@ function renderNav(){const cm=cur?cur.m:0;let h="";
   h+=`<details ${mi===cm?"open":""}><summary><span class="mn">${mi+1}</span><span class="mt">${esc(m.t)}</span><span class="mc">${d}/${ls.length}</span></summary><ul>`+
   ls.map(x=>{const s=isDone(x.id)?"done":unlocked(idx(x.id))?"open":"locked";return `<li><a class="ls ${s} ${cur&&cur.id===x.id?"cur":""}" href="#l-${key(x.id)}"><span class="ic">${ICON[s]}</span><span>${x.id} ${esc(x.t)}</span></a></li>`;}).join("")+`</ul></details>`;});
  $("#nav").innerHTML=h;$("#navintro").textContent=`${COURSE.length} modules, ${LESSONS.length} lessons in ${Object.keys(TRACKS).length} tracks. Finish a lesson's checklist to unlock the next one - no skipping.`;header();}
-function editor(id,code,stdin,keep){ORIG[id]={code,stdin:stdin||""};const st=LS(cur.id);const c=keep&&st.code[id]!=null?st.code[id]:code;
+function editor(id,code,stdin,keep){ORIG[id]={code,stdin:stdin||""};const st=cur?LS(cur.id):{code:{}};const c=keep&&st.code[id]!=null?st.code[id]:code;
  const rows=Math.min(26,Math.max(4,c.split("\n").length+1));
- return `<div class="ed" data-ed="${id}" ${keep?"data-keep":""}><div class="edbar"><span class="fn">main.py</span><span class="sp"></span><button data-act="copyed">Copy</button><button data-act="reset">Reset</button><button class="run" data-act="run">Run &#9656;</button></div>
+ return `<div class="ed" data-ed="${id}" ${keep?"data-keep":""}><div class="edbar"><span class="fn">main.py</span><span class="sp"></span><button data-act="copyed">Copy</button><button data-act="reset">Reset</button><button data-act="viz" title="Step through line by line">Visualize</button><button class="run" data-act="run">Run &#9656;</button></div>
  <textarea class="src" rows="${rows}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Python code">${esc(c)}</textarea>
  <details class="in" ${stdin?"open":""}><summary>Input for input() - one value per line</summary><textarea class="stdin" rows="3" spellcheck="false" aria-label="Program input">${esc(stdin||"")}</textarea></details><pre class="out" hidden></pre></div>`;}
 const cblock = code=>`<div class="cb"><button class="cp" data-act="copypre">Copy</button><pre><code>${hl(code)}</code></pre></div>`;
@@ -303,6 +303,12 @@ function route(){const h=location.hash||"#home";let m;
  if(AUTHMODE&&CFG.requireLogin&&!AUTHREADY&&priv){cur=null;curL=null;setLayout(true,"");$("#main").innerHTML=WRAP(`<p class="lead">Checking your sign-in&hellip;</p>`,960);header();return;}
  if(AUTHMODE&&CFG.requireLogin&&!USER&&priv){cur=null;curL=null;setLayout(true,"");renderLogin("Sign in or create a free account to open lessons and save your progress.");header();window.scrollTo(0,0);return;}
  if(h==="#login"){cur=null;curL=null;setLayout(true,"");renderLogin();}
+ else if(h==="#sql"){cur=null;curL=null;setLayout(true,"sql");renderSQL();}
+ else if(h==="#practice"){cur=null;curL=null;setLayout(true,"practice");renderPracticeList();}
+ else if((m=/^#pr-([\w-]+)$/.exec(h))&&LABS.PROBLEMS.some(p=>p.id===m[1])){cur=null;curL=null;setLayout(true,"practice");renderProblem(LABS.PROBLEMS.find(p=>p.id===m[1]));}
+ else if(h==="#cards"){cur=null;curL=null;setLayout(true,"cards");renderCards();}
+ else if(h==="#papers"){cur=null;curL=null;setLayout(true,"papers");renderPapers();}
+ else if((m=/^#cert-(\d+)$/.exec(h))&&+m[1]>=1&&+m[1]<=COURSE.length){cur=null;curL=null;setLayout(true,"progress");renderCert(+m[1]-1);}
  else if(h==="#mastery"){cur=null;curL=null;setLayout(true,"mastery");renderMastery();}
  else if(h==="#placement"){cur=null;curL=null;setLayout(true,"mastery");renderPlacement();}
  else if(h==="#review"){cur=null;curL=null;setLayout(true,"mastery");renderReview();}
@@ -507,6 +513,7 @@ const HOWSTEPS=[
  {t:"High level",d:"Start with the animated visual journey, the architecture diagrams, key insights and the glossary. Get the big picture before you write any code.",art:ART.eye},
  {t:"Under the hood",d:"Go through the concepts in depth, with runnable Python examples you can change and run right in the page.",art:ART.wrench},
  {t:"Build & debug",d:"Follow the step-by-step build, then fix real beginner bugs in the debugging lab.",art:ART.bug},
+ {t:"Visualize",d:"Press **Visualize** on any code to step through it line by line and watch every variable change.",art:ART.loop},
  {t:"Prove it",d:"Answer 5 interview questions out loud or in writing, submit your assignment for code review, and pass the assessment.",art:ART.mic},
  {t:"Interactive cards",d:"Bite-size cards, one idea per screen, each with a quick tap-to-answer check. Wrong answers get a nudge, not a penalty.",art:ART.shapes},
  {t:"Unlock the next lesson",d:"When the checklist is complete, the next lesson unlocks. No skipping, so every skill builds on the one before.",art:ART.unlock}];
@@ -525,7 +532,12 @@ function renderHome(){const d=doneCount(),p=pctAll(),nx=nextLesson();const atl=[
   <div class="stats"><div><b>${COURSE.length}</b>modules</div><div><b>${LESSONS.length}</b>lessons</div><div><b>${TK.length}</b>tracks</div><div><b>${p}%</b>your progress</div></div>
  </div>${PIPE}</div></section>
  <section class="band"><div class="wrap"><div class="cont reveal">${ring(p)}<div><p class="kick" style="margin:0">Pick up where you left off</p><h3 style="margin:4px 0">Lesson ${nx.id}: ${esc(nx.t)}</h3><p style="margin:0;color:var(--mut)">Module ${nx.m+1} &middot; ${esc(nx.mt)} &middot; ${streak()}-day streak</p></div><a class="btn pri" href="#l-${key(nx.id)}">Open lesson &rarr;</a></div></div></section>
- <section class="band" style="padding-top:0"><div class="wrap"><p class="kick">How every lesson works</p><h2>Six steps from idea to proof</h2><p class="lead">Each lesson follows the same path. It plays by itself, or tap any step.</p>${stepper(HOWSTEPS,5200)}</div></section>
+ <section class="band" style="padding-top:0"><div class="wrap"><p class="kick">How every lesson works</p><h2>Seven steps from idea to proof</h2><p class="lead">Each lesson follows the same path. It plays by itself, or tap any step.</p>${stepper(HOWSTEPS,5200)}</div></section>
+ <section class="band" style="padding-top:0"><div class="wrap"><p class="kick">Practice hub</p><h2>Practise like the real job</h2><p class="lead">Hands-on labs that check what your code actually does - not what you typed.</p><div class="grid3">
+  <a class="tcard reveal" href="#sql"><span class="tico">${TICON[1]}</span><h3>SQL Lab</h3><p style="margin:0;color:var(--mut)">${LABS.SQLEX.length} exercises on a freight database: shipments, invoices, carriers. Run queries and check results.</p><div class="pmeta"><span>${Object.values(P.sql||{}).filter(Boolean).length} of ${LABS.SQLEX.length} solved</span></div></a>
+  <a class="tcard reveal" href="#practice"><span class="tico">${TICON[0]}</span><h3>Coding practice</h3><p style="margin:0;color:var(--mut)">${LABS.PROBLEMS.length} interview problems with hidden tests, step-by-step hints and brute-force vs optimal solutions.</p><div class="pmeta"><span>${Object.values(P.prac||{}).filter(s=>s.solved).length} of ${LABS.PROBLEMS.length} solved</span></div></a>
+  <a class="tcard reveal" href="#cards"><span class="tico">${TICON[2]}</span><h3>Flashcards</h3><p style="margin:0;color:var(--mut)">Every glossary term as flip cards with spaced repetition, a Learn quiz and a Match game.</p><div class="pmeta"><span>${glossItems().length} terms</span></div></a>
+ </div></div></section>
  <section class="band atlband"><div class="wrap"><p class="kick">The tracks</p><h2>Seven tracks, one career path</h2><p class="lead">Think of a metro map: each track is a line, each module a station. Finish one to reach the next.</p><div class="grid3">${trackCards()}</div></div></section>
  <section class="band"><div class="wrap"><p class="kick">Learn alongside The AI Atlas</p><h2>Go deeper with free visual courses</h2><p class="lead">Modules link to the matching courses on The AI Atlas. When your mentor writes a new lesson, it follows the same High level, then Under the hood style.</p>
   <div class="grid3">${atl.map(([n,s])=>`<a class="atl reveal" href="${ATLAS}${s}/index.html" target="_blank" rel="noopener"><b>${esc(n)} &rarr;</b><span>The AI Atlas</span></a>`).join("")}</div>
@@ -544,6 +556,7 @@ function renderModule(mi){const m=COURSE[mi],ls=modLessons(mi),d=modDone(mi),ti=
  ${WRAP(`${ls.map(x=>{const i=idx(x.id),s=isDone(x.id)?"done":unlocked(i)?"open":"locked",ready=BUILT[x.id]||GEN[x.id]||(()=>{try{return localStorage.getItem("fde.gen."+key(x.id))}catch{return null}})();
   return `<a class="lcard ${s} reveal" href="#l-${key(x.id)}"><span class="lnum">${x.id}</span><span><b>${esc(x.t)}</b><br><small style="color:var(--mut)">${s==="done"?"Completed":s==="open"?(ready?"Ready to learn":"Ready - your mentor writes it when you open it"):"Locked - finish the lesson before it"}</small></span><span class="pill ${s==="done"?"ok":s==="open"?"acc":""}">${s==="done"?"Review":s==="open"?"Start":"Locked"}</span></a>`;}).join("")}
   <div class="acts" style="margin-top:18px">${mi>0?`<a class="btn" href="#m-${mi}">&larr; Module ${mi}</a>`:""}${mi<COURSE.length-1?`<a class="btn" href="#m-${mi+2}">Module ${mi+2} &rarr;</a>`:""}</div>
+  ${LABS.PAPERS.some(x=>x.m===mi)?`<section class="sec"><h2>Papers for this module</h2><p class="lead">Short reads that explain where these ideas came from. <a href="#papers">All papers</a></p>${LABS.PAPERS.filter(x=>x.m===mi).map(paperCard).join("")}</section>`:""}
   ${atlasHTML(mi)}`,960)}`;}
 
 function renderProgress(){const d=doneCount(),p=pctAll(),days=new Set(P.days);
@@ -555,6 +568,8 @@ function renderProgress(){const d=doneCount(),p=pctAll(),days=new Set(P.days);
  <h2 style="margin-top:36px">Study calendar</h2><p class="lead">The last 16 weeks. A blue square is a day you ran code, took a quiz or got a review.</p><div class="heat">${cells.join("")}</div>
  <h2 style="margin-top:36px">Tracks</h2>${trackRanges().map((tr,ti)=>{const ls=tr.mods.flatMap(modLessons),dd=ls.filter(x=>isDone(x.id)).length;return `<div class="trow"><span>Track ${ti+1} &middot; ${esc(tr.t)}</span><div class="pbar"><i style="width:${dd/ls.length*100}%"></i></div><span>${dd}/${ls.length}</span></div>`;}).join("")}
  <h2 style="margin-top:36px">Assessment scores</h2>${sc.length?sc.map(([x,s])=>`<div class="trow"><a href="#l-${key(x.id)}">Lesson ${x.id} &middot; ${esc(x.t)}</a><div class="pbar"><i style="width:${s.quiz.best*100}%"></i></div><span>${Math.round(s.quiz.best*100)}%</span></div>`).join(""):`<p class="lead">No assessments taken yet.</p>`}
+ <h2 style="margin-top:36px">Badges</h2><p class="lead">Earned by learning, practising and keeping your streak.</p>${badgesHTML()}
+ <h2 style="margin-top:36px">Certificates</h2><p class="lead">Finish every lesson in a module to unlock its certificate.</p><div class="acts">${COURSE.map((m,mi)=>modDone(mi)===modLessons(mi).length?`<a class="btn pri" href="#cert-${mi+1}">Module ${mi+1} certificate</a>`:"").join("")||'<span style="color:var(--mut)">No certificates yet - your first one unlocks when you finish Module 1.</span>'}</div>
  <h2 style="margin-top:36px">Back up or move your progress</h2><p class="lead">Copy a backup to move your progress between devices, or between this website and a copy you host yourself.</p>
  <div class="acts"><button class="pri" data-act="exportp">Copy backup</button></div>
  <textarea id="impt" rows="4" placeholder="Paste a backup here to restore it" style="margin-top:14px"></textarea><div class="acts"><button data-act="importp">Restore this backup</button><span style="font-size:14px;color:var(--mut)">This replaces the progress saved here.</span></div>`,960)}`;}
@@ -725,6 +740,251 @@ Object.assign(acts,{
 function startLessonDeck(){if(!curL)return;const n=curL.concepts.length;
  startDeck("learn",curL.concepts.map((c,i)=>({kick:`Card ${i+1} of ${n}`,title:c.title,body:c.body,code:c.code,...(c.check&&c.check.q?{q:c.check.q,o:c.check.o,a:c.check.a,why:c.check.why}:{})})),"learn",(D,el)=>{const st=LS(cur.id);const first=!st.cards;st.cards=true;markDay();save();if(first)addXP(40,"cards complete");
   deckDone(D,el,"All cards done",`<div class="acts"><button class="pri" data-act="mode" data-m="deep">Go under the hood &rarr;</button><button data-act="cardsrestart">Go through again</button></div>`);});}
+
+
+/* ---------- labs data ---------- */
+const LABS=window.FDE_LABS||{SQLDB:"",SQLTABLES:[],SQLEX:[],PROBLEMS:[],PAPERS:[]};LABS.PAPERS=LABS.PAPERS||[];
+const pyStr=s=>JSON.stringify(String(s)).replace(/\u2028/g,"\\u2028").replace(/\u2029/g,"\\u2029");
+function lastMarker(out,mk){const i=out.lastIndexOf(mk);if(i<0)return null;try{return JSON.parse(out.slice(i+mk.length).split("\n")[0]);}catch{return null;}}
+
+/* ---------- code visualizer (step through, like Python Tutor) ---------- */
+const TRACER=String.raw`
+import io, json, sys, contextlib, traceback, types
+def __viz(src, stdin_text):
+    buf = io.StringIO(); steps = []
+    lines = stdin_text.split("\n") if stdin_text else []
+    def fake_input(p=""):
+        buf.write(str(p))
+        if not lines:
+            raise EOFError("input() needs a value in the Input box")
+        v = lines.pop(0); buf.write(v + "\n"); return v
+    def safe(v):
+        try:
+            r = repr(v)
+        except Exception:
+            r = "?"
+        return r if len(r) <= 120 else r[:117] + "..."
+    def tr(frame, event, arg):
+        if frame.f_code.co_filename != "main.py":
+            return None
+        if event in ("line", "return", "exception"):
+            loc = {k: safe(v) for k, v in frame.f_locals.items()
+                   if not k.startswith("__") and k != "input" and not isinstance(v, (types.FunctionType, types.ModuleType, type))}
+            steps.append({"l": frame.f_lineno, "e": event, "f": frame.f_code.co_name, "v": loc, "o": len(buf.getvalue())})
+            if len(steps) >= 1500:
+                raise RuntimeError("Stopped after 1,500 steps - try a smaller example")
+        return tr
+    g = {"__name__": "__main__", "input": fake_input}
+    err = None
+    try:
+        code = compile(src, "main.py", "exec")
+        with contextlib.redirect_stdout(buf):
+            sys.settrace(tr)
+            try:
+                exec(code, g)
+            finally:
+                sys.settrace(None)
+    except BaseException as e:
+        err = "".join(traceback.format_exception_only(type(e), e)).strip()
+    return "__VIZ__" + json.dumps({"steps": steps, "out": buf.getvalue(), "err": err})
+__viz(__src, __stdin)
+`;
+const VIZ={};
+function vizRender(ed){const V=VIZ[ed.dataset.ed];if(!V)return;const box=$(".viz",ed),n=V.steps.length,i=Math.min(V.i,n-1),s=V.steps[i]||{l:0,v:{},o:0,f:"",e:""},prev=V.steps[i-1];
+ const lines=V.code.split("\n");
+ $(".vz-code",box).innerHTML=lines.map((t,j)=>`<div class="vz-ln ${j+1===s.l?"cur":""} ${prev&&j+1===prev.l&&j+1!==s.l?"prev":""}"><span class="vz-no">${j+1}</span><code>${hl(t)||" "}</code></div>`).join("");
+ const cl=$(".vz-ln.cur",box);if(cl){const c=$(".vz-code",box);const top=cl.offsetTop-c.clientHeight/2;c.scrollTop=Math.max(0,top);}
+ const keys=Object.keys(s.v);
+ $(".vz-vars",box).innerHTML=keys.length?`<table><tbody>${keys.map(k=>`<tr class="${prev&&prev.f===s.f&&prev.v[k]!==s.v[k]?"chg":""}"><th>${esc(k)}</th><td>${esc(s.v[k])}</td></tr>`).join("")}</tbody></table>`:`<p class="vz-empty">No variables yet</p>`;
+ $(".vz-frame",box).textContent=s.f==="<module>"?"Main program":`Inside ${s.f}()`+(s.e==="return"?" - returning":"");
+ $(".vz-out",box).textContent=V.out.slice(0,s.o)||" ";
+ $(".vz-pos",box).textContent=`Step ${i+1} of ${n} · line ${s.l}`;
+ const r=$(".vz-range",box);r.max=Math.max(0,n-1);r.value=i;}
+function vizStop(ed){const V=VIZ[ed.dataset.ed];if(V&&V.t){clearInterval(V.t);V.t=null;}const b=$('[data-act="vzplay"]',ed);if(b)b.textContent="Play";}
+async function vizStart(ed){const {code,stdin}=edVals(ed);let box=$(".viz",ed);
+ if(!box){box=document.createElement("div");box.className="viz";ed.append(box);}
+ box.innerHTML=`<p class="vz-load">Tracing your code step by step&hellip;</p>`;markDay();
+ const out=await runPy(code,stdin,TRACER);const d=lastMarker(out,"__VIZ__");
+ if(!d){box.innerHTML=`<p class="vz-load">${esc(out||"Could not trace this code.")}</p>`;return;}
+ if(!d.steps.length){box.innerHTML=`<p class="vz-load">${esc(d.err||"Nothing to step through.")}</p>`;return;}
+ VIZ[ed.dataset.ed]={code,steps:d.steps,out:d.out,i:0,speed:1,err:d.err};
+ box.innerHTML=`<div class="vz-bar"><b>Step-by-step</b><span class="vz-frame"></span><span class="sp"></span><button data-act="vzclose" aria-label="Close visualizer">Close</button></div>
+ <div class="vz-ctl"><button data-act="vzfirst" aria-label="First step">&laquo;</button><button data-act="vzprev" aria-label="Previous step">&lsaquo; Back</button><button class="run" data-act="vzplay">Play</button><button data-act="vznext" aria-label="Next step">Next &rsaquo;</button><button data-act="vzlast" aria-label="Last step">&raquo;</button>
+ <select class="vz-speed" aria-label="Speed"><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option></select><span class="vz-pos"></span></div>
+ <input class="vz-range" type="range" min="0" value="0" aria-label="Step">
+ <div class="vz-grid"><div class="vz-code"></div><div class="vz-side"><p class="vz-h">Variables</p><div class="vz-vars"></div><p class="vz-h">Output so far</p><pre class="vz-out"></pre>${d.err?`<p class="vz-err">${esc(d.err)}</p>`:""}</div></div>`;
+ vizRender(ed);}
+
+/* ---------- SQL Lab ---------- */
+function sqlScript(q){return `import sqlite3, json
+db = sqlite3.connect(":memory:")
+db.executescript(${pyStr(LABS.SQLDB)})
+res = {}
+try:
+    cur = db.execute(${pyStr(q)})
+    res["cols"] = [d[0] for d in (cur.description or [])]
+    res["rows"] = [list(r) for r in cur.fetchmany(500)]
+except Exception as e:
+    res["error"] = type(e).__name__ + ": " + str(e)
+print("__SQL__" + json.dumps(res))`;}
+async function runSQL(q){const out=await runPy(sqlScript(q),"");return lastMarker(out,"__SQL__")||{error:out.trim().split("\n").pop()||"Could not run the query"};}
+const SQLEXP={};
+function gridHTML(r,cap){if(!r)return "";if(r.error)return `<div class="sq-err">${esc(r.error)}</div>`;if(!r.cols.length)return `<p class="lead">Query ran - no rows to show.</p>`;
+ return `<div class="sq-grid scroll"><table><thead><tr>${r.cols.map(c=>`<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${r.rows.slice(0,cap||100).map(row=>`<tr>${row.map(v=>`<td class="${typeof v==="number"?"num":""}">${v===null?'<i class="nul">NULL</i>':esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div><p class="sq-meta">${r.rows.length} row${r.rows.length===1?"":"s"}${r.rows.length>(cap||100)?` (showing ${cap||100})`:""}</p>`;}
+const normRow=r=>r.map(v=>typeof v==="number"?Math.round(v*100)/100:v===null?null:String(v));
+function sqlCompare(got,exp,ordered){if(got.error)return {ok:false,msg:"Your query has an error - fix it first."};
+ if(got.cols.length!==exp.cols.length)return {ok:false,msg:`Expected ${exp.cols.length} column${exp.cols.length>1?"s":""}, your query returns ${got.cols.length}.`};
+ if(got.rows.length!==exp.rows.length)return {ok:false,msg:`Expected ${exp.rows.length} row${exp.rows.length===1?"":"s"}, your query returns ${got.rows.length}.`};
+ const a=got.rows.map(r=>JSON.stringify(normRow(r))),b=exp.rows.map(r=>JSON.stringify(normRow(r)));
+ if(ordered){const bad=a.findIndex((x,i)=>x!==b[i]);return bad<0?{ok:true}:{ok:false,msg:a.slice().sort().join()===b.slice().sort().join()?"Right rows, wrong order - check your ORDER BY.":`Row ${bad+1} does not match the expected result.`};}
+ const sa=a.slice().sort(),sb=b.slice().sort();return sa.join("|")===sb.join("|")?{ok:true}:{ok:false,msg:"Same shape, but some values differ. Check your filters and calculations."};}
+let SQLI=0;
+function renderSQL(){P.sql=P.sql||{};P.sqlCode=P.sqlCode||{};const ex=LABS.SQLEX,done=ex.filter((_,i)=>P.sql[i]).length;SQLI=Math.min(+P.sqlCur||0,ex.length-1);
+ $("#main").innerHTML=`<section class="band mhero"><div class="wrap"><div><p class="kick">SQL Lab</p><h1>Query a real freight database</h1><p class="lead">Customers, carriers, shipments and invoices. Write SQL, run it, then press Check: it compares your result with the right answer, not your typing.</p></div>${ring(Math.round(done/ex.length*100))}</div></section>
+ <section class="band" style="padding-top:28px"><div class="wrap sq-wrap"><nav class="sq-list" aria-label="SQL exercises"><p class="kick" style="margin:0 0 8px">${done} of ${ex.length} solved</p>${ex.map((e,i)=>`<button class="sq-item ${i===SQLI?"on":""} ${P.sql[i]?"done":""}" data-act="sqlgo" data-i="${i}"><span class="sq-n">${P.sql[i]?TICK:i+1}</span><span><b>${esc(e.t)}</b><small>${esc(e.lvl)} · ${esc(e.c)}</small></span></button>`).join("")}</nav>
+ <div class="sq-main" id="sqm"></div></div></section>`;drawSQL();}
+function drawSQL(){const e=LABS.SQLEX[SQLI],i=SQLI;const code=P.sqlCode[i]!=null?P.sqlCode[i]:"SELECT ";
+ $("#sqm").innerHTML=`<div class="sq-schema"><p class="kick" style="margin:0 0 8px">Tables - tap one to preview its rows</p><div class="acts" style="margin:0">${LABS.SQLTABLES.map(t=>`<button class="sm" data-act="sqltable" data-t="${t}">${t}</button>`).join("")}</div><div id="sqprev"></div></div>
+ <div class="card" style="margin-top:16px"><div class="ch"><h3>${i+1}. ${esc(e.t)}</h3><span><span class="pill ${e.lvl==="Easy"?"ok":e.lvl==="Medium"?"acc":"bad"}">${esc(e.lvl)}</span> <span class="pill">${esc(e.c)}</span>${P.sql[i]?' <span class="pill ok">Solved</span>':""}</span></div><p>${fmt(e.task)}</p>${e.ordered?'<p class="lead" style="margin:0;font-size:14px">Row order matters for this one.</p>':""}
+ <div class="ed sq-ed" data-sql><div class="edbar"><span class="fn">query.sql</span><span class="sp"></span><button data-act="sqlreset">Clear</button><button class="run" data-act="sqlrun">Run &#9656;</button></div><textarea class="sq-src" rows="6" spellcheck="false" autocapitalize="off" aria-label="SQL query">${esc(code)}</textarea></div>
+ <div class="acts"><button class="pri" data-act="sqlcheck">Check my answer</button><button data-act="sqlhint">Hint</button><button data-act="sqlsol">Show solution</button><span class="sp"></span>${i>0?'<button data-act="sqlprev">&lsaquo; Previous</button>':""}${i<LABS.SQLEX.length-1?'<button data-act="sqlnext">Next &rsaquo;</button>':""}</div>
+ <div id="sqhint"></div><div id="sqres"></div></div>`;}
+
+/* ---------- coding practice ---------- */
+function probHarness(p){return `\n\n# ---- hidden tests ----\nimport json as __json, copy as __copy\n__T = __json.loads(${pyStr(JSON.stringify(p.tests))})\n__res = []\nfor __a, __e in __T:\n    try:\n        __g = ${p.fn}(*__copy.deepcopy(__a))\n        try:\n            __ok = __json.loads(__json.dumps(__g)) == __e\n        except Exception:\n            __ok = __g == __e\n        __res.append({"ok": __ok, "got": repr(__g)[:200]})\n    except Exception as __x:\n        __res.append({"ok": False, "got": type(__x).__name__ + ": " + str(__x)[:160]})\nprint("__TESTS__" + __json.dumps(__res))\n`;}
+const pState=id=>{P.prac=P.prac||{};return P.prac[id]||(P.prac[id]={});};
+function renderPracticeList(){const ps=LABS.PROBLEMS,solved=ps.filter(p=>pState(p.id).solved).length;
+ $("#main").innerHTML=`<section class="band mhero"><div class="wrap"><div><p class="kick">Coding practice</p><h1>Interview problems, FDE style</h1><p class="lead">Real patterns interviewers ask - hashing, stacks, binary search, sliding window, intervals, graphs - told as logistics problems. Hidden tests check your code; hints come one at a time; then compare the brute-force and optimal approaches.</p></div>${ring(Math.round(solved/ps.length*100))}</div></section>
+ ${WRAP(`<p class="kick">${solved} of ${ps.length} solved</p><div class="grid2">${ps.map(p=>`<a class="lcard ${pState(p.id).solved?"done":"open"} reveal" href="#pr-${p.id}"><span class="lnum">${pState(p.id).solved?TICK:p.lvl[0]}</span><span><b>${esc(p.t)}</b><br><small style="color:var(--mut)">${esc(p.topic)} · asked often: ${esc(p.freq)}</small></span><span class="pill ${p.lvl==="Easy"?"ok":"acc"}">${esc(p.lvl)}</span></a>`).join("")}</div>`,1100)}`;}
+function renderProblem(p){const st=pState(p.id);const code=st.code!=null?st.code:p.starter;const nh=st.hints||0;
+ $("#main").innerHTML=WRAP(`<p class="crumb"><a href="#practice">Coding practice</a> / ${esc(p.topic)}</p><h1>${esc(p.t)}</h1>
+ <div class="meta"><span class="pill ${p.lvl==="Easy"?"ok":"acc"}">${esc(p.lvl)}</span><span class="pill">${esc(p.topic)}</span><span class="pill">Asked often: ${esc(p.freq)}</span>${st.solved?'<span class="pill ok">Solved</span>':""}</div>
+ <p class="why">${fmt(p.story)}</p>
+ <h4>Examples</h4>${p.examples.map(([a,b])=>`<pre class="exp">${esc(a)}\n# returns ${esc(b)}</pre>`).join('<div style="height:8px"></div>')}
+ <h4>Constraints</h4><ul>${p.constraints.map(c=>`<li>${fmt(c)}</li>`).join("")}</ul>
+ <div class="ed" data-ed="pr-${p.id}" data-prac="${p.id}"><div class="edbar"><span class="fn">solution.py</span><span class="sp"></span><button data-act="prreset">Reset</button><button data-act="viz">Visualize</button><button class="run" data-act="run">Run &#9656;</button></div>
+ <textarea class="src" rows="${Math.min(22,Math.max(8,code.split("\n").length+3))}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Python code">${esc(code)}</textarea><details class="in"><summary>Input for input() - one value per line</summary><textarea class="stdin" rows="2" spellcheck="false" aria-label="Program input"></textarea></details><pre class="out" hidden></pre></div>
+ <div class="acts"><button class="pri" data-act="prsubmit">Submit - run hidden tests</button><button data-act="prhint">${nh?"Next hint":"Hint"}</button><button data-act="prtutor">Ask the tutor</button></div>
+ <div id="prtests"></div><div id="prhints">${p.hints.slice(0,nh).map((h,i)=>`<div class="box"><b>Hint ${i+1} of ${p.hints.length}</b> ${fmt(h)}</div>`).join("")}</div><div class="box" id="prtut" hidden></div>
+ <section class="sec" id="prappr"><h2>Approaches</h2>${st.solved||st.peek?apprHTML(p):`<p class="lead">Solve it first, then compare your code with the brute-force and optimal approaches.</p><button data-act="prpeek">Show the approaches anyway</button>`}</section>`,960);}
+const apprHTML=p=>`<div class="grid2">${p.approaches.map(a=>`<div class="cc"><h3>${esc(a.name)}</h3><div class="meta" style="margin:6px 0"><span class="pill">Time ${esc(a.time)}</span><span class="pill">Space ${esc(a.space)}</span></div>${cblock(a.code)}</div>`).join("")}</div>`;
+
+/* ---------- flashcards (Knowt-style) ---------- */
+function fcDeck(){return glossItems();}
+const fcS=t=>{P.fc=P.fc||{};return P.fc[t.toLowerCase()];};
+function fcQueue(){const t=today();return fcDeck().filter(g=>{const s=fcS(g.term);return !s||s.due<=t;});}
+let FC={mode:"flip",i:0,flip:false,q:[]};
+function renderCards(){const deck=fcDeck(),due=fcQueue(),learned=deck.filter(g=>fcS(g.term)&&fcS(g.term).ivl>=7).length;FC.q=due.slice(0,40);FC.i=0;FC.flip=false;
+ $("#main").innerHTML=`<section class="band mhero"><div class="wrap"><div><p class="kick">Flashcards</p><h1>Remember every term</h1><p class="lead">${deck.length} terms from your lessons · ${due.length} due today · ${learned} learned. Cards come back on a spaced-repetition schedule, so you review just before you would forget.</p></div>${ring(deck.length?Math.round(learned/deck.length*100):0)}</div></section>
+ ${WRAP(`<div class="seg" role="tablist" style="margin:0 0 20px">${[["flip","Flip cards"],["learn","Learn quiz"],["match","Match game"]].map(([m,l])=>`<button role="tab" class="${FC.mode===m?"on":""}" data-act="fcmode" data-m="${m}">${l}</button>`).join("")}</div><div id="fcbox"></div>`,860)}`;drawCards();}
+function drawCards(){const box=$("#fcbox");if(!box)return;const deck=fcDeck();
+ if(deck.length<4){box.innerHTML=`<p class="lead">Open a few lessons first - their glossary terms become your flashcards.</p>`;return;}
+ if(FC.mode==="flip"){const g=FC.q[FC.i];
+  if(!g){box.innerHTML=`<div class="panel"><h3>All caught up</h3><p>No cards are due right now. Try the Learn quiz or the Match game, or come back tomorrow.</p></div>`;return;}
+  box.innerHTML=`<p class="sq-meta">Card ${FC.i+1} of ${FC.q.length}</p><button class="fc ${FC.flip?"flipped":""}" data-act="fcflip" aria-label="Flip card"><span class="fc-in"><span class="fc-f"><small>Term</small>${esc(g.term)}</span><span class="fc-b"><small>Meaning</small>${fmt(g.def)}</span></span></button>
+  <div class="acts fc-rate" ${FC.flip?"":"hidden"}><span style="color:var(--mut);font-size:14px">How well did you know it?</span>${[["again","Again"],["hard","Hard"],["good","Good"],["easy","Easy"]].map(([r,l])=>`<button class="${r==="good"?"pri":""}" data-act="fcrate" data-r="${r}">${l}</button>`).join("")}</div><p class="sq-meta" ${FC.flip?"hidden":""}>Tap the card (or press Space) to see the meaning.</p>`;return;}
+ if(FC.mode==="learn"){const pick=deck.slice().sort(()=>Math.random()-.5).slice(0,10);
+  box.innerHTML=`<div class="deck" id="dk-fcl"></div>`;
+  startDeck("fcl",pick.map((g,i)=>{const others=deck.filter(x=>x.term!==g.term).sort(()=>Math.random()-.5).slice(0,3).map(x=>x.term);const o=[...others,g.term].sort(()=>Math.random()-.5);return {kick:`Question ${i+1} of ${pick.length}`,q:`Which term means: ${g.def}`,o,a:o.indexOf(g.term),why:`**${g.term}** - ${g.def}`};}),"learn",(D,el)=>{markDay();save();deckDone(D,el,"Quiz done",`<div class="acts"><button class="pri" data-act="fcmode" data-m="learn">New quiz</button></div>`);});return;}
+ const pick=deck.slice().sort(()=>Math.random()-.5).slice(0,6);const tiles=[...pick.map(g=>({k:g.term,t:g.term,s:"t"})),...pick.map(g=>({k:g.term,t:g.def,s:"d"}))].sort(()=>Math.random()-.5);
+ FC.match={sel:null,left:pick.length,start:Date.now(),miss:0};
+ box.innerHTML=`<p class="sq-meta">Match each term with its meaning. Best time: ${P.fcBest?(P.fcBest/1000).toFixed(1)+" s":"-"}</p><div class="mt-grid">${tiles.map((x,i)=>`<button class="mt ${x.s}" data-act="mtpick" data-k="${esc(x.k)}" data-i="${i}">${x.s==="t"?esc(x.t):fmt(x.t)}</button>`).join("")}</div>`;}
+function fcRate(r){const g=FC.q[FC.i];if(!g)return;P.fc=P.fc||{};const k=g.term.toLowerCase(),s=P.fc[k]||{ivl:0,ease:2.5,n:0};
+ if(r==="again"){s.ivl=0;s.ease=Math.max(1.3,s.ease-.2);FC.q.push(g);}else{s.ivl=s.ivl?Math.round(s.ivl*(r==="hard"?1.2:r==="easy"?s.ease*1.3:s.ease)):(r==="easy"?4:r==="good"?1:1);if(r==="hard")s.ease=Math.max(1.3,s.ease-.15);if(r==="easy")s.ease+=.15;}
+ s.n++;const d=new Date();d.setDate(d.getDate()+s.ivl);s.due=dstr(d);P.fc[k]=s;P.fcReviews=(+P.fcReviews||0)+1;markDay();save();if(r!=="again")addXP(2);
+ FC.i++;FC.flip=false;drawCards();}
+
+/* ---------- badges & certificates ---------- */
+function stats(){const ls=Object.values(P.lessons||{});return {done:LESSONS.filter(x=>isDone(x.id)).length,bugs:ls.reduce((a,s)=>a+Object.values(s.debug||{}).filter(Boolean).length,0),
+ sql:Object.values(P.sql||{}).filter(Boolean).length,probs:Object.values(P.prac||{}).filter(s=>s.solved).length,cards:+P.fcReviews||0,xp:+P.xp||0,streak:streak(),
+ mods:COURSE.filter((m,mi)=>modDone(mi)===modLessons(mi).length).length,place:!!P.placement,papers:Object.keys(P.papers||{}).length};}
+const BADGES=[["first","First lesson","Complete your first lesson",s=>s.done>=1],["module","Module master","Complete a whole module",s=>s.mods>=1],["bugs","Bug hunter","Fix 5 bugs in debug labs",s=>s.bugs>=5],
+ ["sql5","SQL starter","Solve 5 SQL Lab exercises",s=>s.sql>=5],["sqlall","SQL pro","Solve every SQL Lab exercise",s=>s.sql>=LABS.SQLEX.length],["prob3","Problem solver","Solve 3 coding problems",s=>s.probs>=3],
+ ["proball","Algorithm ace","Solve every coding problem",s=>s.probs>=LABS.PROBLEMS.length],["cards","Card collector","Review 25 flashcards",s=>s.cards>=25],["streak","On fire","Keep a 7-day streak",s=>s.streak>=7],
+ ["xp500","Rising star","Earn 500 XP",s=>s.xp>=500],["xp2000","Powerhouse","Earn 2,000 XP",s=>s.xp>=2000],["place","Know thyself","Take the placement test",s=>s.place],["papers","Paper reader","Read 5 research papers",s=>s.papers>=5]];
+function badgesHTML(){const s=stats();return `<div class="badges">${BADGES.map(([k,t,d,f])=>{const on=f(s);return `<div class="badge ${on?"on":""}"><span class="bd-ic">${on?TICK:ICON.locked}</span><b>${esc(t)}</b><small>${esc(d)}</small></div>`;}).join("")}</div>`;}
+function certId(mi){const base=(P.uid||"guest")+"|"+(P.name||"")+"|"+mi;let h=2166136261;for(const c of base){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return "FDE-"+(mi+1)+"-"+(h>>>0).toString(36).toUpperCase();}
+function renderCert(mi){const ls=modLessons(mi),ok=ls.every(x=>isDone(x.id));const name=P.name||(USER?nameOf(USER):"")||"";
+ const dates=ls.map(x=>(P.lessons[key(x.id)]||{}).doneOn).filter(Boolean).sort();const when=dates.length?new Date(dates[dates.length-1]).toLocaleDateString(undefined,{day:"numeric",month:"long",year:"numeric"}):"";
+ $("#main").innerHTML=WRAP(ok?`<div class="cert"><div class="cert-in"><p class="kick">FDE Path Academy</p><p class="cert-l">Certificate of completion</p><p style="margin:18px 0 4px;color:var(--mut)">This certifies that</p><h1 class="cert-name">${esc(name||"Your name")}</h1><p style="margin:10px 0 4px;color:var(--mut)">has completed every lesson, lab and assessment of</p><h2>Module ${mi+1}: ${esc(COURSE[mi].t)}</h2>
+ <p class="cert-ls">${ls.map(x=>esc(x.id+" "+x.t)).join(" &middot; ")}</p><div class="cert-foot"><span>${esc(when)}</span><span>Certificate ID ${esc(certId(mi))}</span></div></div></div>
+ <div class="acts noprint"><label class="fld" style="flex:1 1 260px">Name on the certificate<input id="certname" value="${esc(name)}" placeholder="Your full name"></label><button data-act="certsave">Update name</button><button class="pri" data-act="certprint">Print or save as PDF</button><a class="btn" href="#progress">Back</a></div>`
+ :`<h1>Certificate locked</h1><p class="lead">Complete every lesson in Module ${mi+1} to unlock its certificate.</p><a class="btn pri" href="#m-${mi+1}">Go to Module ${mi+1}</a>`,900);}
+
+/* ---------- actions ---------- */
+Object.assign(acts,{
+ viz(b){vizStart(b.closest(".ed"));},
+ vzclose(b){const ed=b.closest(".ed");vizStop(ed);delete VIZ[ed.dataset.ed];$(".viz",ed).remove();},
+ vznext(b){const ed=b.closest(".ed"),V=VIZ[ed.dataset.ed];vizStop(ed);V.i=Math.min(V.steps.length-1,V.i+1);vizRender(ed);},
+ vzprev(b){const ed=b.closest(".ed"),V=VIZ[ed.dataset.ed];vizStop(ed);V.i=Math.max(0,V.i-1);vizRender(ed);},
+ vzfirst(b){const ed=b.closest(".ed"),V=VIZ[ed.dataset.ed];vizStop(ed);V.i=0;vizRender(ed);},
+ vzlast(b){const ed=b.closest(".ed"),V=VIZ[ed.dataset.ed];vizStop(ed);V.i=V.steps.length-1;vizRender(ed);},
+ vzplay(b){const ed=b.closest(".ed"),V=VIZ[ed.dataset.ed];if(V.t){vizStop(ed);return;}if(V.i>=V.steps.length-1)V.i=0;b.textContent="Pause";
+  V.t=setInterval(()=>{if(!ed.isConnected){clearInterval(V.t);return;}if(V.i>=V.steps.length-1){vizStop(ed);return;}V.i++;vizRender(ed);},Math.round(700/(+$(".vz-speed",ed).value||1)));},
+ sqlgo(b){P.sqlCur=+b.dataset.i;save();SQLI=+b.dataset.i;$$(".sq-item").forEach((x,i)=>x.classList.toggle("on",i===SQLI));drawSQL();if(innerWidth<900)$("#sqm").scrollIntoView({block:"start"});},
+ sqlnext(){acts.sqlgo({dataset:{i:SQLI+1}});},sqlprev(){acts.sqlgo({dataset:{i:SQLI-1}});},
+ sqlreset(){$(".sq-src").value="SELECT ";P.sqlCode[SQLI]="SELECT ";save();$("#sqres").innerHTML="";},
+ async sqltable(b){const t=b.dataset.t;$("#sqprev").innerHTML='<p class="lead">Loading&hellip;</p>';const r=await runSQL(`SELECT * FROM ${t} LIMIT 25`);$("#sqprev").innerHTML=`<p class="sq-meta" style="margin-top:10px"><b>${esc(t)}</b></p>`+gridHTML(r,25);},
+ async sqlrun(){const q=$(".sq-src").value;$("#sqres").innerHTML='<p class="lead">Running&hellip;</p>';markDay();const r=await runSQL(q);$("#sqres").innerHTML=gridHTML(r);},
+ async sqlcheck(b){const e=LABS.SQLEX[SQLI],i=SQLI,q=$(".sq-src").value;b.disabled=true;$("#sqres").innerHTML='<p class="lead">Checking&hellip;</p>';
+  const [got,exp]=await Promise.all([runSQL(q),SQLEXP[i]?Promise.resolve(SQLEXP[i]):runSQL(e.sol)]);SQLEXP[i]=exp;const v=sqlCompare(got,exp,e.ordered);
+  $("#sqres").innerHTML=`<div class="${v.ok?"dk-ok":"dk-no"}"><b>${v.ok?"Correct!":"Not yet."}</b> ${esc(v.ok?"Your result matches the expected answer.":v.msg)}</div>`+gridHTML(got);
+  if(v.ok&&!P.sql[i]){P.sql[i]=true;markDay();addXP(15,"SQL solved");save();const it=$$(".sq-item")[i];if(it){it.classList.add("done");$(".sq-n",it).innerHTML=TICK;}}b.disabled=false;},
+ sqlhint(){const e=LABS.SQLEX[SQLI],box=$("#sqhint");const n=Math.min(e.hints.length,(box.childElementCount||0)+1);box.innerHTML=e.hints.slice(0,n).map((h,j)=>`<div class="box"><b>Hint ${j+1} of ${e.hints.length}</b> ${fmt(h)}</div>`).join("");},
+ sqlsol(){$("#sqhint").innerHTML=`<div class="box"><b>Solution</b>${cblock(LABS.SQLEX[SQLI].sol)}</div>`;},
+ prreset(b){const ed=b.closest(".ed"),p=LABS.PROBLEMS.find(x=>x.id===ed.dataset.prac);$(".src",ed).value=p.starter;delete pState(p.id).code;save();},
+ async prsubmit(b){const ed=$(".ed[data-prac]"),p=LABS.PROBLEMS.find(x=>x.id===ed.dataset.prac),st=pState(p.id);b.disabled=true;$("#prtests").innerHTML='<p class="lead">Running hidden tests&hellip;</p>';markDay();
+  const out=await runPy($(".src",ed).value+probHarness(p),$(".stdin",ed).value);const res=lastMarker(out,"__TESTS__");
+  if(!res){$("#prtests").innerHTML=`<div class="dk-no"><b>Your code did not finish.</b></div><pre class="exp">${esc(out.slice(-1500))}</pre>`;b.disabled=false;return;}
+  const passed=res.filter(r=>r.ok).length,all=passed===res.length;
+  $("#prtests").innerHTML=`<div class="${all?"dk-ok":"dk-no"}"><b>${passed} of ${res.length} tests passed.</b> ${all?"Accepted - nice work. Compare your code with the approaches below.":"Look at the first failing test below."}</div>
+  <div class="tests">${res.map((r,i)=>`<span class="tdot ${r.ok?"ok":""}" title="Test ${i+1}">${i+1}</span>`).join("")}</div>
+  ${all?"":(()=>{const k=res.findIndex(r=>!r.ok),t=p.tests[k];return `<pre class="exp">Test ${k+1}\n${p.fn}(${esc(t[0].map(a=>JSON.stringify(a)).join(", "))})\nexpected: ${esc(JSON.stringify(t[1]))}\nyour code: ${esc(res[k].got)}</pre>`;})()}`;
+  if(all&&!st.solved){st.solved=true;addXP(30,"problem solved");save();$("#prappr").innerHTML=`<h2>Approaches</h2>${apprHTML(p)}`;}b.disabled=false;},
+ prhint(b){const p=LABS.PROBLEMS.find(x=>x.id===$(".ed[data-prac]").dataset.prac),st=pState(p.id);st.hints=Math.min(p.hints.length,(st.hints||0)+1);save();
+  $("#prhints").innerHTML=p.hints.slice(0,st.hints).map((h,i)=>`<div class="box"><b>Hint ${i+1} of ${p.hints.length}</b> ${fmt(h)}</div>`).join("");b.textContent=st.hints>=p.hints.length?"All hints shown":"Next hint";},
+ prpeek(){const p=LABS.PROBLEMS.find(x=>x.id===$(".ed[data-prac]").dataset.prac);pState(p.id).peek=true;save();$("#prappr").innerHTML=`<h2>Approaches</h2>${apprHTML(p)}`;},
+ async prtutor(b){const ed=$(".ed[data-prac]"),p=LABS.PROBLEMS.find(x=>x.id===ed.dataset.prac),box=$("#prtut");box.hidden=false;box.textContent="The tutor is thinking...";b.disabled=true;
+  try{const ai=await getAI();if(!ai)throw {code:"none"};const t=await ai.text([{role:"user",content:`You are a hint-first coding interview tutor. Problem: ${p.t}. ${p.story}\nTheir code:\n\`\`\`python\n${$(".src",ed).value}\n\`\`\`\nGive ONE helpful nudge (a guiding question or the next idea). Never write the full solution. Max 60 words, simple English.`}]);box.innerHTML=`<b>Tutor</b>${md(t)}`;}
+  catch(e){box.textContent=aiErr(e);}b.disabled=false;},
+ fcmode(b){FC.mode=b.dataset.m;$$(".seg [data-act=fcmode]").forEach(x=>x.classList.toggle("on",x.dataset.m===FC.mode));if(FC.mode==="flip"){FC.q=fcQueue().slice(0,40);FC.i=0;FC.flip=false;}drawCards();},
+ fcflip(){FC.flip=!FC.flip;drawCards();},
+ fcrate(b){fcRate(b.dataset.r);},
+ mtpick(b){const M=FC.match;if(!M||b.classList.contains("done"))return;
+  if(!M.sel){M.sel=b;b.classList.add("sel");return;}
+  if(M.sel===b){b.classList.remove("sel");M.sel=null;return;}
+  const a=M.sel;M.sel=null;a.classList.remove("sel");
+  if(a.dataset.k===b.dataset.k&&!a.classList.contains(b.classList.contains("t")?"t":"d")){a.classList.add("done");b.classList.add("done");M.left--;
+   if(!M.left){const ms=Date.now()-M.start;if(!P.fcBest||ms<P.fcBest)P.fcBest=ms;markDay();addXP(10,"match");save();$("#fcbox").insertAdjacentHTML("afterbegin",`<div class="dk-ok"><b>All matched in ${(ms/1000).toFixed(1)} s</b> with ${M.miss} miss${M.miss===1?"":"es"}. <button class="sm" data-act="fcmode" data-m="match">Play again</button></div>`);}}
+  else{M.miss++;[a,b].forEach(x=>{x.classList.add("miss");setTimeout(()=>x.classList.remove("miss"),450);});}},
+ certsave(){P.name=$("#certname").value.trim().slice(0,80);save();route();},
+ certprint(){try{window.print();}catch{toast("Printing is blocked here - open the site in its own tab to print.");}}
+});
+document.addEventListener("input",e=>{const t=e.target;
+ if(t.classList&&t.classList.contains("sq-src")){P.sqlCode=P.sqlCode||{};P.sqlCode[SQLI]=t.value;clearTimeout(t._t);t._t=setTimeout(save,800);}
+ const pe=t.closest&&t.closest(".ed[data-prac]");if(pe&&t.classList.contains("src")){pState(pe.dataset.prac).code=t.value;clearTimeout(t._t);t._t=setTimeout(save,800);}
+ if(t.classList&&t.classList.contains("vz-range")){const ed=t.closest(".ed");vizStop(ed);VIZ[ed.dataset.ed].i=+t.value;vizRender(ed);}});
+document.addEventListener("keydown",e=>{
+ if(e.target.classList&&e.target.classList.contains("sq-src")&&(e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();acts.sqlrun();}
+ if(location.hash==="#cards"&&FC.mode==="flip"&&e.key===" "&&!/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)){e.preventDefault();acts.fcflip();}});
+
+
+/* ---------- research papers (alphaXiv-style) ---------- */
+let PTOPIC="All";
+const paperCard=x=>{const read=(P.papers||{})[x.id];return `<article class="card pp reveal" data-pid="${x.id}"><div class="ch"><span class="pill acc">${esc(x.topic)}</span><span class="pill">Module ${x.m+1}</span>${read?'<span class="pill ok">Read</span>':""}</div>
+ <h3 style="margin-top:10px">${esc(x.t)}</h3><p class="sq-meta" style="margin:2px 0 10px">${esc(x.a)} &middot; ${x.y} &middot; arXiv ${esc(x.id)}</p><p style="margin:0 0 8px">${fmt(x.sum)}</p><p style="margin:0;color:var(--mut);font-size:15px"><b style="color:var(--ink)">Why it matters for an FDE:</b> ${fmt(x.why)}</p>
+ <div class="acts"><a class="btn pri sm" href="https://www.alphaxiv.org/abs/${x.id}" target="_blank" rel="noopener">Read &amp; discuss on alphaXiv</a><a class="btn sm" href="https://arxiv.org/abs/${x.id}" target="_blank" rel="noopener">arXiv</a><button class="sm" data-act="ppexplain">Explain it simply</button>${read?"":'<button class="sm" data-act="ppread">Mark as read</button>'}</div><div class="box" data-pe hidden></div></article>`;};
+function renderPapers(){const all=LABS.PAPERS,topics=["All",...new Set(all.map(x=>x.topic))],list=all.filter(x=>PTOPIC==="All"||x.topic===PTOPIC),nread=all.filter(x=>(P.papers||{})[x.id]).length;
+ $("#main").innerHTML=`<section class="band mhero"><div class="wrap"><div><p class="kick">Research papers</p><h1>The papers behind the tools you will deploy</h1><p class="lead">${all.length} must-know AI papers, each linked to its module, explained in plain words. Open any of them on alphaXiv to read it with community discussion and AI help.</p></div>${ring(Math.round(nread/all.length*100))}</div></section>
+ ${WRAP(`<div class="acts" style="margin:0 0 18px">${topics.map(t=>`<button class="sm ${t===PTOPIC?"pri":""}" data-act="pptopic" data-t="${esc(t)}">${esc(t)}</button>`).join("")}<span class="sp"></span><a class="btn sm" href="https://www.alphaxiv.org/" target="_blank" rel="noopener">Explore new papers on alphaXiv &rarr;</a></div>
+ <p class="sq-meta">${nread} of ${all.length} read</p>${list.map(paperCard).join("")}`,960)}`;}
+Object.assign(acts,{
+ pptopic(b){PTOPIC=b.dataset.t;renderPapers();afterRender();},
+ ppread(b){const c=b.closest("[data-pid]");P.papers=P.papers||{};P.papers[c.dataset.pid]=today();markDay();addXP(10,"paper read");save();b.remove();c.querySelector(".ch").insertAdjacentHTML("beforeend",'<span class="pill ok">Read</span>');},
+ async ppexplain(b){const c=b.closest("[data-pid]"),x=LABS.PAPERS.find(p=>p.id===c.dataset.pid),box=$("[data-pe]",c);box.hidden=false;box.textContent="The tutor is reading...";b.disabled=true;
+  try{const ai=await getAI();if(!ai)throw {code:"none"};const t=await ai.text([{role:"user",content:`Explain the AI paper "${x.t}" (${x.a}, ${x.y}, arXiv ${x.id}) to a beginner who works in logistics and SAP support and is training to be a Forward Deployed AI Engineer. Use simple English, under 150 words: 1) the problem, 2) the key idea with an everyday analogy, 3) one way it shows up in real customer projects. If you are not sure about a detail, say so instead of guessing.`}]);box.innerHTML=`<b>Explained simply</b>${md(t)}`;}
+  catch(e){box.textContent=aiErr(e);}b.disabled=false;}
+});
 
 /* ---------- start ---------- */
 renderAccount();if(SBMODE)initSB();else if(APIMODE)initAPI();
