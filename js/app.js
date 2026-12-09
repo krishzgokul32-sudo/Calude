@@ -523,15 +523,70 @@ const WRAP=(inner,max)=>`<section class="band"><div class="wrap" ${max?`style="m
 function trackCards(){return trackRanges().map((tr,ti)=>{const ls=tr.mods.flatMap(modLessons),d=ls.filter(x=>isDone(x.id)).length;
  return `<a class="tcard reveal" href="#m-${tr.mods[0]+1}"><span class="tico">${TICON[ti]}</span><p class="kick" style="margin:4px 0 0">Track ${ti+1}</p><h3>${esc(tr.t)}</h3><ul>${tr.mods.map(m=>`<li>${esc(COURSE[m].t)}</li>`).join("")}</ul><div class="pbar"><i style="width:${ls.length?d/ls.length*100:0}%"></i></div><div class="pmeta"><span>${d} of ${ls.length} lessons</span><span>Modules ${tr.mods[0]+1}${tr.mods.length>1?"-"+(tr.mods[tr.mods.length-1]+1):""}</span></div></a>`;}).join("");}
 
+/* ---------- hand-drawn home hero ---------- */
+const SKFIG=`<svg class="sk-fig" viewBox="0 -50 400 400" role="img" aria-label="Illustration: a learner smiling at a laptop with an idea bulb above, books and a filter-coffee tumbler on the desk">
+<defs><filter id="skrough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter></defs>
+<g filter="url(#skrough)" stroke="var(--sk-ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+ <g class="sk-bulb"><path class="sk-rays" d="M200 -44v-8M168 -30l-7-7M232 -30l7-7M158 -2h-10M242 -2h10" fill="none"/>
+  <path d="M200 -30c-17 0-27 12-27 25 0 10 6 15 10 21v8h34v-8c4-6 10-11 10-21 0-13-10-25-27-25z" fill="var(--sk-amber)"/><path d="M186 32h28M190 40h20" fill="none"/><path d="M193 6l7-10 7 10" fill="none" stroke-width="2.4"/></g>
+ <path d="M16 318Q200 300 384 318L388 334Q200 350 12 334Z" fill="var(--sk-desk)"/>
+ <rect x="34" y="266" width="76" height="15" rx="3" fill="var(--sk-sky)"/><rect x="42" y="281" width="68" height="15" rx="3" fill="var(--sk-amber)"/><rect x="30" y="296" width="80" height="16" rx="3" fill="var(--sk-coral)"/>
+ <path d="M46 274h30M54 289h26M44 305h34" stroke-width="2" fill="none" opacity=".5"/>
+ <path d="M110 318C110 262 140 236 172 230H228C260 236 290 262 290 318Z" fill="var(--sk-hood)"/>
+ <path d="M172 230c8 14 48 14 56 0" fill="none" stroke-width="2.6"/><path d="M188 240v24M212 240v24" stroke="#fff" stroke-width="2.4"/>
+ <path d="M184 204v28h32v-28" fill="var(--sk-skin)"/>
+ <ellipse cx="151" cy="168" rx="9" ry="13" fill="var(--sk-skin)"/><ellipse cx="249" cy="168" rx="9" ry="13" fill="var(--sk-skin)"/>
+ <path d="M153 152C153 112 247 112 247 152C249 196 228 214 200 214C172 214 151 196 153 152Z" fill="var(--sk-skin)"/>
+ <path d="M147 158C138 112 170 90 204 92C240 90 264 116 253 158C248 140 238 128 224 124C208 138 180 140 166 126C157 134 151 146 147 158Z" fill="var(--sk-hair)"/>
+ <circle cx="168" cy="188" r="7" fill="var(--sk-coral)" stroke="none" opacity=".35"/><circle cx="232" cy="188" r="7" fill="var(--sk-coral)" stroke="none" opacity=".35"/>
+ <rect x="160" y="150" width="34" height="26" rx="10" fill="#ffffff40" stroke-width="2.6"/><rect x="206" y="150" width="34" height="26" rx="10" fill="#ffffff40" stroke-width="2.6"/><path d="M194 160q6-5 12 0" fill="none" stroke-width="2.4"/>
+ <circle cx="177" cy="163" r="3.6" fill="var(--sk-ink)" stroke="none"/><circle cx="223" cy="163" r="3.6" fill="var(--sk-ink)" stroke="none"/>
+ <path d="M164 141q12-6 24 0M212 141q12-6 24 0" fill="none"/><path d="M186 192q14 12 28 0" fill="none"/>
+ <path d="M130 318L143 240H257L270 318Z" fill="var(--sk-laptop)"/>
+ <path d="M186 286c6 0 6-14 14-14s8 14 14 14" fill="none" stroke="var(--sk-logo)" stroke-width="3.4"/><circle cx="186" cy="286" r="3" fill="var(--sk-logo)" stroke="none"/><circle cx="214" cy="286" r="3" fill="var(--sk-logo)" stroke="none"/>
+ <ellipse cx="128" cy="314" rx="15" ry="9" fill="var(--sk-skin)"/><ellipse cx="272" cy="314" rx="15" ry="9" fill="var(--sk-skin)"/>
+ <path d="M300 302H364L358 322H306Z" fill="var(--sk-steel)"/><path d="M312 258H352L347 304H317Z" fill="var(--sk-steel)"/><path d="M314 270h36" fill="none" stroke-width="2"/>
+ <path class="sk-steam" d="M324 248q-7-10 0-18t0-18" fill="none" stroke-width="2.4"/><path class="sk-steam s2" d="M340 248q-7-10 0-18t0-18" fill="none" stroke-width="2.4"/>
+</g>
+<path class="sk-spark" d="M96 120l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" fill="var(--sk-amber)" stroke="var(--sk-ink)" stroke-width="2"/>
+<path class="sk-spark s2" d="M310 70l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="var(--sk-coral)" stroke="var(--sk-ink)" stroke-width="2"/>
+</svg>`;
+const SKART={
+ py:`<rect x="6" y="6" width="148" height="84" rx="12" fill="var(--sk-code)"/><circle cx="20" cy="19" r="4" fill="#ff7a59" stroke="none"/><circle cx="32" cy="19" r="4" fill="#ffbe3d" stroke="none"/><circle cx="44" cy="19" r="4" fill="#9aa6ff" stroke="none"/>
+  <g stroke-width="4.5"><path d="M20 36h34" stroke="#ffbe3d"/><path d="M62 36h28" stroke="#9aa6ff"/><path d="M30 49h52" stroke="#ff7a59"/><path d="M30 62h30" stroke="#dfe3ff"/><path d="M66 62h24" stroke="#ffbe3d"/><path d="M20 75h46" stroke="#9aa6ff"/></g>
+  <rect x="110" y="52" width="38" height="30" rx="8" fill="var(--sk-amber)"/><text x="129" y="73" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="700" font-size="16" fill="#23264a" stroke="none">py</text>`,
+ sql:`<rect x="8" y="8" width="120" height="76" rx="10" fill="var(--sk-card)"/><path d="M8 26h120" /><rect x="8" y="8" width="120" height="18" rx="9" fill="var(--sk-acc)"/><path d="M8 44h120M8 62h120M48 26v58M88 26v58" stroke-width="2"/>
+  <rect x="56" y="48" width="28" height="10" rx="3" fill="var(--sk-amber)" stroke="none" opacity=".8"/><rect x="96" y="58" width="58" height="24" rx="8" fill="var(--sk-coral)"/><text x="125" y="75" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="700" font-size="11" fill="#fff" stroke="none">SELECT</text>`,
+ rag:`<path d="M18 8h62l18 18v62H18z" fill="var(--sk-card)"/><path d="M80 8v18h18" fill="none"/><path d="M30 40h50M30 52h56M30 64h36" stroke-width="2.5"/><path d="M30 40h28" stroke="var(--sk-amber)" stroke-width="5" opacity=".7"/>
+  <circle cx="110" cy="58" r="20" fill="var(--sk-sky)"/><path d="M124 72l16 16" stroke-width="5"/><path class="sk-spark" d="M140 14l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="var(--sk-amber)" stroke-width="2"/>`,
+ agent:`<path d="M96 10h52a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8h-34l-12 10v-10h-6a8 8 0 0 1-8-8v-20a8 8 0 0 1 8-8z" fill="var(--sk-card)"/><circle cx="108" cy="28" r="3" fill="var(--sk-ink)" stroke="none"/><circle cx="122" cy="28" r="3" fill="var(--sk-ink)" stroke="none"/><circle cx="136" cy="28" r="3" fill="var(--sk-ink)" stroke="none"/>
+  <path d="M48 22v-10"/><circle cx="48" cy="9" r="5" fill="var(--sk-coral)"/><rect x="20" y="22" width="56" height="44" rx="14" fill="var(--sk-card)"/><rect x="28" y="30" width="40" height="26" rx="9" fill="var(--sk-code)"/><circle cx="40" cy="43" r="4.5" fill="#9aa6ff" stroke="none"/><circle cx="56" cy="43" r="4.5" fill="#9aa6ff" stroke="none"/>
+  <rect x="30" y="66" width="36" height="22" rx="8" fill="var(--sk-acc)"/><path class="sk-wave" d="M76 72l14-14" stroke-width="5"/>`,
+ deploy:`<path d="M34 70a18 18 0 0 1 2-36 26 26 0 0 1 50-6 20 20 0 0 1 32 16 14 14 0 0 1 2 26z" fill="var(--sk-sky)"/><path d="M78 62V36M66 46l12-12 12 12" fill="none" stroke-width="3.4"/>
+  <rect x="112" y="50" width="40" height="38" rx="7" fill="var(--sk-card)"/><path d="M112 63h40M112 76h40" stroke-width="2"/><circle cx="144" cy="57" r="2.5" fill="var(--sk-coral)" stroke="none"/><circle cx="144" cy="70" r="2.5" fill="var(--sk-amber)" stroke="none"/><circle cx="144" cy="83" r="2.5" fill="var(--sk-acc)" stroke="none"/>`};
+function skModHref(re){const i=COURSE.findIndex(m=>re.test(m.t));return i<0?"#roadmap":`#m-${i+1}`;}
+function skHero(d,p,nx){
+ const cards=[["py","Python basics",/python/i,"c1"],["sql","SQL & data",/sql|data/i,"c2"],["rag","LLMs & RAG",/rag|retrieval|llm/i,"c3"],["agent","AI agents",/agent/i,"c4"],["deploy","Deploy for clients",/deploy|production|mlops|cloud/i,"c5"]];
+ const art=k=>`<svg viewBox="0 0 160 96" aria-hidden="true" stroke="var(--sk-ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none">${SKART[k]}</svg>`;
+ return `<section class="sk-hero band"><div class="wrap">
+ <div class="sk-copy">
+  <p class="sk-kick">Forward Deployed AI Engineer academy</p>
+  <h1>Learn AI by <span class="sk-mark">seeing it work<svg viewBox="0 0 220 18" preserveAspectRatio="none" aria-hidden="true"><path d="M4 12C50 4 120 2 216 9" /><path d="M30 15C90 9 150 9 196 13" /></svg></span></h1>
+  <p class="sub">${COURSE.length} modules, from Python basics to AI agents and client delivery. Every idea is explained with visuals first - animations, a 3D code theatre, step-by-step pictures - then you build it yourself.</p>
+  <div class="acts"><a class="btn pri sk-btn" href="#l-${key(nx.id)}">${d?"Continue":"Start"} Lesson ${nx.id} &rarr;</a><a class="btn sk-btn" href="#placement">${P.placement?"My learning plan":"Take the placement test"}</a></div>
+  <div class="sk-stats"><span><b>${COURSE.length}</b> modules</span><span><b>${LESSONS.length}</b> lessons</span><span><b>${p}%</b> done</span></div>
+ </div>
+ <div class="sk-stage">
+  <svg class="sk-arrows" viewBox="0 0 1000 920" preserveAspectRatio="none" aria-hidden="true"><path d="M170 262C120 300 120 330 150 372"/><path d="M836 236C890 270 896 310 862 352"/><path d="M120 594C96 630 110 660 150 690"/><path d="M880 584C912 640 900 700 850 752"/></svg>
+  <div class="sk-figwrap">${SKFIG}</div>
+  ${cards.map(([k,t,re,c],i)=>`<a class="sk-card ${c}" href="${skModHref(re)}" style="--dl:${i*-1.1}s">${art(k)}<span>${t}</span></a>`).join("")}
+  <div class="sk-bub b1"><i aria-hidden="true">&#10003;</i>Explained step by step</div>
+  <div class="sk-bub b2"><i aria-hidden="true">&#10003;</i>Watch code run in 3D</div>
+ </div></div></section>`;}
+
 function renderHome(){const d=doneCount(),p=pctAll(),nx=nextLesson();const atl=[...new Map(Object.values(ATL).flat().map(a=>[a[1],a])).values()].slice(0,8);
- $("#main").innerHTML=`
- <section class="hero band"><div class="wrap"><div>
-  <p class="kick">Forward Deployed AI Engineer academy</p>
-  <h1>Learn to ship AI into real businesses</h1>
-  <p class="sub">${COURSE.length} modules, from Python basics to AI agents, deployment and customer delivery. Every lesson starts with animated visuals of the big picture. Then you build it, debug it and prove it before the next lesson unlocks.</p>
-  <div class="acts"><a class="btn pri" href="#l-${key(nx.id)}">${d?"Continue":"Start"} Lesson ${nx.id} &rarr;</a><a class="btn" href="#placement">${P.placement?"My learning plan":"Take the placement test"}</a></div>
-  <div class="stats"><div><b>${COURSE.length}</b>modules</div><div><b>${LESSONS.length}</b>lessons</div><div><b>${TK.length}</b>tracks</div><div><b>${p}%</b>your progress</div></div>
- </div>${PIPE}</div></section>
+ $("#main").innerHTML=`<div class="skpage">
+ ${skHero(d,p,nx)}
  <section class="band"><div class="wrap"><div class="cont reveal">${ring(p)}<div><p class="kick" style="margin:0">Pick up where you left off</p><h3 style="margin:4px 0">Lesson ${nx.id}: ${esc(nx.t)}</h3><p style="margin:0;color:var(--mut)">Module ${nx.m+1} &middot; ${esc(nx.mt)} &middot; ${streak()}-day streak</p></div><a class="btn pri" href="#l-${key(nx.id)}">Open lesson &rarr;</a></div></div></section>
  <section class="band" style="padding-top:0"><div class="wrap"><p class="kick">How every lesson works</p><h2>Seven steps from idea to proof</h2><p class="lead">Each lesson follows the same path. It plays by itself, or tap any step.</p>${stepper(HOWSTEPS,5200)}</div></section>
  <section class="band" style="padding-top:0"><div class="wrap"><p class="kick">Practice hub</p><h2>Practise like the real job</h2><p class="lead">Hands-on labs that check what your code actually does - not what you typed.</p><div class="grid3">
@@ -544,7 +599,7 @@ function renderHome(){const d=doneCount(),p=pctAll(),nx=nextLesson();const atl=[
  <section class="band"><div class="wrap"><p class="kick">Learn alongside The AI Atlas</p><h2>Go deeper with free visual courses</h2><p class="lead">Modules link to the matching courses on The AI Atlas. When your mentor writes a new lesson, it follows the same High level, then Under the hood style.</p>
   <div class="grid3">${atl.map(([n,s])=>`<a class="atl reveal" href="${ATLAS}${s}/index.html" target="_blank" rel="noopener"><b>${esc(n)} &rarr;</b><span>The AI Atlas</span></a>`).join("")}</div>
   <div class="acts" style="margin-top:18px"><a class="btn" href="${ATLAS}" target="_blank" rel="noopener">Open The AI Atlas &rarr;</a></div></div></section>
- <footer class="foot">FDE Path Academy &middot; Learn it, build it, prove it. Progress is saved to your account inside Claude, or on this device when self-hosted.</footer>`;}
+ <footer class="foot">FDE Path Academy &middot; Learn it, build it, prove it. Progress is saved to your account inside Claude, or on this device when self-hosted.</footer></div>`;}
 
 function renderRoadmap(){const nx=nextLesson();let h=`<section class="band mhero"><div class="wrap"><div><p class="kick">Your route</p><h1>The roadmap</h1><p class="lead">${TK.length} tracks &middot; ${COURSE.length} modules &middot; ${LESSONS.length} lessons. Your next stop is highlighted. Tap a module to open it.</p></div>${ring(pctAll())}</div></section><section class="band"><div class="metro">`;
  trackRanges().forEach((tr,ti)=>{const all=tr.mods.every(m=>modDone(m)===modLessons(m).length);
