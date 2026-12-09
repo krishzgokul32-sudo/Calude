@@ -1,6 +1,6 @@
 /* FDE Path Academy - app */
 {
-const {COURSE,TRACKS,ATLAS,ATL,L11,PLACEMENT}=window.FDE_DATA;
+const {COURSE,TRACKS,ATLAS,ATL,L11,PLACEMENT}=window.FDE_DATA;const SN=window.FDE_DATA.SN||{};
 
 
 const LESSONS = [];
@@ -147,7 +147,7 @@ function renderLesson(){const L=curL,st=LS(cur.id),ai=SAMPLE!==null;const mode=s
  $("#main").innerHTML=`
  <p class="crumb"><a href="#roadmap">Roadmap</a> / <a href="#m-${cur.m+1}">Module ${cur.m+1} &middot; ${esc(cur.mt)}</a></p>
  <h1>Lesson ${cur.id}: ${esc(cur.t)}</h1>
- <div class="meta"><span class="pill">${esc(L.time||"2-3 hours")}</span><span class="pill">${esc(L.level||"Beginner")}</span>${BUILT[cur.id]?"":'<span class="pill acc">Written by your AI mentor</span>'}</div>
+ <div class="meta"><span class="pill">${esc(L.time||"2-3 hours")}</span><span class="pill">${esc(L.level||"Beginner")}</span>${BUILT[cur.id]?"":'<span class="pill acc">Written by your AI mentor</span>'}${SN[cur.id]?`<span class="pill" title="Watch the matching session there, then practise on SNA Labs">Selfmade Ninja: ${esc(SN[cur.id])}</span>`:""}</div>
  <p class="why">${fmt(L.why)}</p>
  <div class="gate" id="gate">${gateHTML()}</div>
  <div class="seg" role="tablist" aria-label="Lesson depth"><button role="tab" class="${mode==="high"?"on":""}" aria-selected="${mode==="high"}" data-act="mode" data-m="high">High level</button><button role="tab" class="${mode==="learn"?"on":""}" aria-selected="${mode==="learn"}" data-act="mode" data-m="learn">Interactive</button><button role="tab" class="${mode==="deep"?"on":""}" aria-selected="${mode==="deep"}" data-act="mode" data-m="deep">Under the hood</button></div>
@@ -217,13 +217,13 @@ function genHTML(msg){return `<p class="crumb"><a href="#roadmap">Roadmap</a> / 
 
 /* ---------- lesson generation ---------- */
 function ctx(){const i=idx(cur.id);const prev=LESSONS.slice(Math.max(0,i-6),i).map(x=>x.id+" "+x.t).join("; ");
- return `You are a senior Forward Deployed AI Engineer writing one lesson of a 17-module FDE course.
+ return `You are a senior Forward Deployed AI Engineer writing one lesson of a ${COURSE.length}-module FDE course.
 Learner: beginner-to-intermediate programmer who works in logistics / freight forwarding and SAP finance support in India. Use short, simple English and practical business examples (shipments, invoices, ERP exports, customer integrations).
 Course outline:
 ${OUTLINE}
 Recent lessons already completed: ${prev||"none"}
 THIS LESSON: Module ${cur.m+1} (${cur.mt}) - Lesson ${cur.id}: ${cur.t}
-Code rules: every runnable program must work in Python 3.12 inside a browser (Pyodide): no network, no pip installs, no real files except ones the code creates itself. Allowed imports: the standard library, pandas, numpy, scikit-learn. Use sqlite3 in-memory for SQL. Simulate APIs, LLMs, vector stores, cloud services and webhooks with small mock functions that print what would happen. Shell commands (git, docker, pip, curl) only appear inside build steps as text. Only use input() when you supply stdin values (one per line). Only rely on concepts from this or earlier lessons. Use backticks around code words inside text.${ATL[cur.m]?`
+${SN[cur.id]?`The learner is also taking the Selfmade Ninja Academy course "${SN[cur.id]}", which covers this topic. Teach it fully in your own words so this lesson stands alone, and in the build steps suggest trying it hands-on in SNA Labs.\n`:""}Code rules: every runnable program must work in Python 3.12 inside a browser (Pyodide): no network, no pip installs, no real files except ones the code creates itself. Allowed imports: the standard library, pandas, numpy, scikit-learn. Use sqlite3 in-memory for SQL. Simulate APIs, LLMs, vector stores, cloud services and webhooks with small mock functions that print what would happen. Shell commands (git, docker, pip, curl) only appear inside build steps as text. Only use input() when you supply stdin values (one per line). Only rely on concepts from this or earlier lessons. Use backticks around code words inside text.${ATL[cur.m]?`
 Where it fits, cover the ideas taught in these related courses on The AI Atlas (kshirol-dev.github.io/learnAI): ${ATL[cur.m].map(a=>a[0]).join(", ")}. Lessons there start with a high-level visual overview and then go under the hood. Follow that style.`:""}`;}
 const N=(a)=>Array.isArray(a)?a:[];
 function normalise(A,B){const L={time:A.time||"2-3 hours",level:A.level||"Intermediate",why:A.why||"",
