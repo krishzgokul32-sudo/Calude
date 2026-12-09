@@ -607,7 +607,8 @@ async function onSession(s){const u=s&&s.user||null;AUTHREADY=true;
  USER=u;renderAccount();
  if(u){if(P.uid&&P.uid!==u.id){P={v:1,ts:0,lessons:{},days:[],xp:0};}P.uid=u.id;DB=APIMODE?apiDB():sbDB(u.id);SAMPLE=CFG.mentor?(APIMODE?apiAI:sbAI):null;await syncProgress();if(location.hash==="#login")location.hash="home";else route();}
  else{DB=null;dbLive=false;SAMPLE=null;setSync("Signed out");route();}}
-async function initSB(){try{await loadScript(SBJS);SB=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey);
+async function initSB(){fetch(CFG.supabaseUrl.replace(/\/$/,"")+"/auth/v1/settings",{headers:{apikey:CFG.supabaseKey}}).then(r=>r.json()).then(s=>{CFG.google=!!(s&&s.external&&s.external.google);if(CFG.google&&$("#authf")&&!$('[data-act="google"]'))renderLogin();}).catch(()=>{});
+ try{await loadScript(SBJS);SB=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey);
   SB.auth.onAuthStateChange((ev,s)=>{if(ev==="PASSWORD_RECOVERY"){RECOVERY=true;location.hash="login";renderLogin();return;}if(ev==="SIGNED_IN"||ev==="SIGNED_OUT"||ev==="INITIAL_SESSION")setTimeout(()=>onSession(s),0);});
  }catch{AUTHREADY=true;setSync("Login unavailable");route();}}
 const nameOf=u=>(u&&(u.user_metadata&&(u.user_metadata.name||u.user_metadata.full_name)||u.email||"")).trim();
@@ -621,7 +622,7 @@ function renderLogin(msg){const art=`<div class="stp-art" style="max-width:260px
   <label class="fld">Email<input name="email" type="email" required autocomplete="email"></label>
   <label class="fld">Password<input name="password" type="password" required minlength="8" autocomplete="current-password"></label>
   ${APIMODE&&CFG.invite?`<label class="fld" data-invite hidden>Invite code<input name="invite" autocomplete="off"></label>`:""}
-  <button class="pri" type="submit" data-go>Sign in</button>${SBMODE?`<button type="button" data-act="google">Continue with Google</button><button type="button" class="linkb" data-act="forgot">Forgot your password?</button>`:`<p class="authmsg" style="margin:0">Forgot your password? Ask the site owner to reset it.</p>`}
+  <button class="pri" type="submit" data-go>Sign in</button>${SBMODE?`${CFG.google?`<button type="button" data-act="google">Continue with Google</button>`:""}<button type="button" class="linkb" data-act="forgot">Forgot your password?</button>`:`<p class="authmsg" style="margin:0">Forgot your password? Ask the site owner to reset it.</p>`}
   <p class="authmsg" aria-live="polite">${esc(msg||"")}</p></form>`
  :`<div class="authc"><p style="margin:0">This copy has no login yet. Add your Supabase project URL and key to <code>js/config.js</code> to switch it on. Until then your progress is saved in this browser.</p><a class="btn pri" href="#home">Continue without login</a></div>`}</div></section>`;}
 const authMsg=t=>{const m=$(".authmsg");if(m)m.textContent=t;};
