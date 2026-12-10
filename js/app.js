@@ -150,6 +150,7 @@ function renderLesson(){const L=curL,st=LS(cur.id),ai=SAMPLE!==null;const mode=s
  <div class="meta"><span class="pill">${esc(L.time||"2-3 hours")}</span><span class="pill">${esc(L.level||"Beginner")}</span>${BUILT[cur.id]?"":'<span class="pill acc">Written by your AI mentor</span>'}${SN[cur.id]?`<span class="pill" title="Watch the matching session there, then practise on SNA Labs">Selfmade Ninja: ${esc(SN[cur.id])}</span>`:""}</div>
  <p class="why">${fmt(L.why)}</p>
  <div class="gate" id="gate">${gateHTML()}</div>
+ ${mode==="high"?fxBox(cur.id):""}
  <div class="seg" role="tablist" aria-label="Lesson depth"><button role="tab" class="${mode==="high"?"on":""}" aria-selected="${mode==="high"}" data-act="mode" data-m="high">High level</button><button role="tab" class="${mode==="learn"?"on":""}" aria-selected="${mode==="learn"}" data-act="mode" data-m="learn">Interactive</button><button role="tab" class="${mode==="deep"?"on":""}" aria-selected="${mode==="deep"}" data-act="mode" data-m="deep">Under the hood</button></div>
  <p class="segnote">${mode==="learn"?"Bite-size cards: one idea per screen, each with a quick check. Answer it to move on.":mode==="high"?"Start here: get the big picture and the key ideas. Then go under the hood for the code, labs and tests.":"Hands-on part: concepts in depth, runnable code, debugging, interview practice, the assignment and the assessment."}</p>
  <div class="snav" role="navigation" aria-label="Lesson sections">${SECS[mode].map(s=>`<button data-act="goto" data-s="${s[0]}">${s[1]}</button>`).join("")}</div>
@@ -213,7 +214,7 @@ function lockedHTML(){const i=idx(cur.id);let p=i-1;while(p>0&&!unlocked(p))p--;
  <div class="panel"><h3>Locked - finish the lessons before it first</h3><p>Every lesson builds on the one before. Complete <b>Lesson ${pl.id}: ${esc(pl.t)}</b> to keep moving.</p><div class="acts"><a href="#l-${key(pl.id)}"><button class="pri">Go to Lesson ${pl.id}</button></a></div></div>`;}
 function genHTML(msg){return `<p class="crumb"><a href="#roadmap">Roadmap</a> / <a href="#m-${cur.m+1}">Module ${cur.m+1} &middot; ${esc(cur.mt)}</a></p><h1>Lesson ${cur.id}: ${esc(cur.t)}</h1>
  <div class="panel"><h3>Your mentor writes this lesson for you</h3><p>It follows the same structure as Lesson 1.1: objectives, concepts, architecture, runnable code, a build, a debugging lab, interview questions, an assignment and an assessment - using logistics and finance examples. It takes about a minute and is saved for next time.</p>
- <div class="acts"><button class="pri" data-act="gen">Write this lesson</button></div><p class="lead" id="genst">${esc(msg||"")}</p></div>`;}
+ <div class="acts"><button class="pri" data-act="gen">Write this lesson</button></div><p class="lead" id="genst">${esc(msg||"")}</p></div>${fxBox(cur.id)}`;}
 
 /* ---------- lesson generation ---------- */
 function ctx(){const i=idx(cur.id);const prev=LESSONS.slice(Math.max(0,i-6),i).map(x=>x.id+" "+x.t).join("; ");
@@ -309,6 +310,8 @@ function route(){const h=location.hash||"#home";let m;
  else if(h==="#cards"){cur=null;curL=null;setLayout(true,"cards");renderCards();}
  else if(h==="#papers"){cur=null;curL=null;setLayout(true,"papers");renderPapers();}
  else if(h==="#theatre"){cur=null;curL=null;setLayout(true,"theatre");renderTheatre();}
+ else if(h==="#explorer"&&window.FDEX){cur=null;curL=null;setLayout(true,"explorer");renderExplorer(null);}
+ else if((m=/^#ex-(\d+)-(\d+)$/.exec(h))&&window.FDEX&&FDEX.get(m[1]+"."+m[2])){cur=null;curL=null;setLayout(true,"explorer");renderExplorer(m[1]+"."+m[2]);}
  else if((m=/^#cert-(\d+)$/.exec(h))&&+m[1]>=1&&+m[1]<=COURSE.length){cur=null;curL=null;setLayout(true,"progress");renderCert(+m[1]-1);}
  else if(h==="#mastery"){cur=null;curL=null;setLayout(true,"mastery");renderMastery();}
  else if(h==="#placement"){cur=null;curL=null;setLayout(true,"mastery");renderPlacement();}
@@ -592,6 +595,7 @@ function renderHome(){const d=doneCount(),p=pctAll(),nx=nextLesson();const atl=[
  <section class="band" style="padding-top:0"><div class="wrap"><p class="kick">Practice hub</p><h2>Practise like the real job</h2><p class="lead">Hands-on labs that check what your code actually does - not what you typed.</p><div class="grid3">
   <a class="tcard reveal" href="#sql"><span class="tico">${TICON[1]}</span><h3>SQL Lab</h3><p style="margin:0;color:var(--mut)">${LABS.SQLEX.length} exercises on a freight database: shipments, invoices, carriers. Run queries and check results.</p><div class="pmeta"><span>${Object.values(P.sql||{}).filter(Boolean).length} of ${LABS.SQLEX.length} solved</span></div></a>
   <a class="tcard reveal" href="#practice"><span class="tico">${TICON[0]}</span><h3>Coding practice</h3><p style="margin:0;color:var(--mut)">${LABS.PROBLEMS.length} interview problems with hidden tests, step-by-step hints and brute-force vs optimal solutions.</p><div class="pmeta"><span>${Object.values(P.prac||{}).filter(s=>s.solved).length} of ${LABS.PROBLEMS.length} solved</span></div></a>
+  <a class="tcard reveal" href="#explorer"><span class="tico">${TICON[4]}</span><h3>Concept Explorer</h3><p style="margin:0;color:var(--mut)">Every lesson as an animated system map: watch messages fly, inspect each one field by field, and test yourself in Exam mode.</p><div class="pmeta"><span>${window.FDEX?FDEX.list.length:0} animated concepts &middot; Ctrl+K to search</span></div></a>
   <a class="tcard reveal" href="#theatre"><span class="tico">${TICON[3]}</span><h3>3D Code Theatre</h3><p style="margin:0;color:var(--mut)">Watch every line, condition and variable run as an animated 3D scene - loops, ifs, functions and all.</p><div class="pmeta"><span>5 guided examples + your own code</span></div></a>
   <a class="tcard reveal" href="#cards"><span class="tico">${TICON[2]}</span><h3>Flashcards</h3><p style="margin:0;color:var(--mut)">Every glossary term as flip cards with spaced repetition, a Learn quiz and a Match game.</p><div class="pmeta"><span>${glossItems().length} terms</span></div></a>
  </div></div></section>
@@ -614,6 +618,7 @@ function renderModule(mi){const m=COURSE[mi],ls=modLessons(mi),d=modDone(mi),ti=
   return `<a class="lcard ${s} reveal" href="#l-${key(x.id)}"><span class="lnum">${x.id}</span><span><b>${esc(x.t)}</b><br><small style="color:var(--mut)">${s==="done"?"Completed":s==="open"?(ready?"Ready to learn":"Ready - your mentor writes it when you open it"):"Locked - finish the lesson before it"}</small></span><span class="pill ${s==="done"?"ok":s==="open"?"acc":""}">${s==="done"?"Review":s==="open"?"Start":"Locked"}</span></a>`;}).join("")}
   <div class="acts" style="margin-top:18px">${mi>0?`<a class="btn" href="#m-${mi}">&larr; Module ${mi}</a>`:""}${mi<COURSE.length-1?`<a class="btn" href="#m-${mi+2}">Module ${mi+2} &rarr;</a>`:""}</div>
   ${LABS.PAPERS.some(x=>x.m===mi)?`<section class="sec"><h2>Papers for this module</h2><p class="lead">Short reads that explain where these ideas came from. <a href="#papers">All papers</a></p>${LABS.PAPERS.filter(x=>x.m===mi).map(paperCard).join("")}</section>`:""}
+  ${window.FDEX?`<section class="sec"><h2>Animated concepts</h2><p class="lead">Watch each lesson's idea run before you read it.</p><div class="ex-chips">${ls.map(x=>FDEX.get(x.id)?`<a class="ex-chip" href="#ex-${key(x.id)}"><span class="ex-id">${x.id}</span>${esc(FDEX.get(x.id).t)}</a>`:"").join("")}</div></section>`:""}
   ${atlasHTML(mi)}`,960)}`;}
 
 function renderProgress(){const d=doneCount(),p=pctAll(),days=new Set(P.days);
@@ -1106,6 +1111,36 @@ Object.assign(acts,{
  thpick(b){THI=+b.dataset.i;renderTheatre();},
  th3d(){play3D($("#thbox"),$('.ed[data-ed="th-ed"]'));$("#thbox").scrollIntoView({behavior:"smooth",block:"start"});}
 });
+
+/* ---------- Concept Explorer ---------- */
+const fxBox=id=>window.FDEX&&FDEX.get(id)?`<section class="sec fx-sec"><div class="fx-head"><div><p class="kick" style="margin:0">Watch it work</p><h2 style="margin:2px 0 0">${esc(FDEX.get(id).t)}</h2></div><a class="btn" href="#ex-${key(id)}">Open in Explorer &rarr;</a></div><p class="lead" style="margin:6px 0 12px">Press Play to see this concept run, message by message. Click any message to inspect it. Turn on Exam mode to guess each next step.</p><div class="fx-slot" data-flow="${id}"></div></section>`:"";
+function fxProgress(id,score,total){P.fx=P.fx||{};const o=P.fx[id]=P.fx[id]||{};
+ if(score===undefined){if(!o.w){o.w=1;addXP(5,"Concept watched");save();}return;}
+ const best=o.ex?+o.ex.split("/")[0]:-1;if(score>best){o.ex=score+"/"+total;if(score===total)addXP(10,"Perfect exam");save();}}
+function mountFx(root){if(!window.FDEX)return;root.querySelectorAll(".fx-slot:not([data-on])").forEach(s=>{s.dataset.on=1;const id=s.dataset.flow;
+ FDEX.mount(s,FDEX.get(id),{onDone:()=>fxProgress(id),onExam:(a,b)=>{fxProgress(id,a,b);toast(`Exam: ${a}/${b}`+(a===b?" - perfect!":""));}});});}
+new MutationObserver(()=>mountFx(document.getElementById("main"))).observe(document.getElementById("main"),{childList:true,subtree:true});
+let EXQ="";
+function exList(){const q=EXQ.trim().toLowerCase(),fx=P.fx||{};let h="";
+ COURSE.forEach((m,mi)=>{const items=FDEX.list.filter(f=>+f.id.split(".")[0]===mi+1&&(!q||(f.t+" "+m.t+" "+f.id).toLowerCase().includes(q)));if(!items.length)return;
+  h+=`<p class="ex-mod">Module ${mi+1} &middot; ${esc(m.t)}</p>`+items.map(f=>{const o=fx[f.id]||{};return `<a class="ex-item" href="#ex-${key(f.id)}" data-id="${f.id}"><span class="ex-id">${f.id}</span><span class="ex-t">${esc(f.t)}</span>${o.ex?`<span class="pill acc">${o.ex}</span>`:o.w?`<span class="ex-tick" aria-label="Watched">${TICK}</span>`:""}</a>`;}).join("");});
+ return h||'<p class="lead">No concept matches. Try another word.</p>';}
+function renderExplorer(id){const all=FDEX.list,f=FDEX.get(id)||all[0],i=all.indexOf(f),fx=P.fx||{},watched=all.filter(x=>(fx[x.id]||{}).w).length,les=LESSONS.find(x=>x.id===f.id);
+ $("#main").innerHTML=`<section class="band ex-hero"><div class="wrap"><p class="kick">Concept Explorer</p><h1>Watch every concept work</h1><p class="lead">${all.length} animated concepts - one for every lesson. Messages fly between the parts of the system; the log and inspector show exactly what each one carries. <b>${watched}</b> watched so far.</p></div></section>
+ <section class="band" style="padding-top:18px"><div class="wrap ex-grid"><div class="ex-side"><input class="ex-q" type="search" placeholder="Search concepts (Ctrl+K)" value="${esc(EXQ)}" aria-label="Search concepts"><nav class="ex-list">${exList()}</nav></div>
+ <div class="ex-main"><p class="crumb" style="margin:0">Module ${f.id.split(".")[0]} &middot; ${esc(COURSE[+f.id.split(".")[0]-1].t)}</p><h2 style="margin:4px 0 12px">${f.id} &middot; ${esc(f.t)}</h2><div class="fx-slot" data-flow="${f.id}"></div>
+ <div class="acts" style="margin-top:14px">${i>0?`<a class="btn" href="#ex-${key(all[i-1].id)}">&larr; ${esc(all[i-1].t)}</a>`:""}${les?`<a class="btn" href="#l-${key(les.id)}">Open Lesson ${les.id}</a>`:""}${i<all.length-1?`<a class="btn pri" href="#ex-${key(all[i+1].id)}">${esc(all[i+1].t)} &rarr;</a>`:""}</div></div></div></section>`;
+ const q=$(".ex-q");q.oninput=()=>{EXQ=q.value;$(".ex-list").innerHTML=exList();};
+ const on=$(`.ex-item[data-id="${f.id}"]`);if(on){on.classList.add("on");const L=$(".ex-list");L.scrollTop=on.offsetTop-L.offsetTop-80;}}
+function openPalette(){if($(".kp"))return;const d=document.createElement("div");d.className="kp";d.setAttribute("role","dialog");d.setAttribute("aria-label","Search concepts");
+ d.innerHTML=`<div class="kp-in"><input type="search" placeholder="Search ${FDEX.list.length} animated concepts..." aria-label="Search"><div class="kp-list"></div><p class="kp-tip">Enter to open &middot; Esc to close</p></div>`;document.body.appendChild(d);
+ const inp=d.querySelector("input"),lst=d.querySelector(".kp-list");let sel=0,res=[];
+ const draw=()=>{const q=inp.value.trim().toLowerCase();res=FDEX.list.filter(f=>!q||(f.t+" "+f.id+" "+COURSE[+f.id.split(".")[0]-1].t).toLowerCase().includes(q)).slice(0,9);sel=Math.min(sel,Math.max(0,res.length-1));
+  lst.innerHTML=res.map((f,k)=>`<a href="#ex-${key(f.id)}" class="${k===sel?"on":""}"><span class="ex-id">${f.id}</span>${esc(f.t)}</a>`).join("")||'<p class="kp-tip">Nothing found</p>';};
+ const close=()=>d.remove();inp.oninput=()=>{sel=0;draw();};d.onclick=e=>{if(e.target===d||e.target.closest("a"))close();};
+ inp.onkeydown=e=>{if(e.key==="Escape")close();else if(e.key==="ArrowDown"){e.preventDefault();sel=Math.min(res.length-1,sel+1);draw();}else if(e.key==="ArrowUp"){e.preventDefault();sel=Math.max(0,sel-1);draw();}else if(e.key==="Enter"&&res[sel]){location.hash="#ex-"+key(res[sel].id);close();}};
+ draw();inp.focus();}
+document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&(e.key==="k"||e.key==="K")&&window.FDEX){e.preventDefault();openPalette();}});
 
 /* ---------- start ---------- */
 renderAccount();if(SBMODE)initSB();else if(APIMODE)initAPI();
