@@ -147,7 +147,7 @@ function renderLesson(){const L=curL,st=LS(cur.id),ai=SAMPLE!==null;const mode=s
  $("#main").innerHTML=`
  <p class="crumb"><a href="#roadmap">Roadmap</a> / <a href="#m-${cur.m+1}">Module ${cur.m+1} &middot; ${esc(cur.mt)}</a></p>
  <h1>Lesson ${cur.id}: ${esc(cur.t)}</h1>
- <div class="meta"><span class="pill">${esc(L.time||"2-3 hours")}</span><span class="pill">${esc(L.level||"Beginner")}</span>${BUILT[cur.id]?"":'<span class="pill acc">Written by your AI mentor</span>'}${SN[cur.id]?`<span class="pill" title="Watch the matching session there, then practise on SNA Labs">Selfmade Ninja: ${esc(SN[cur.id])}</span>`:""}</div>
+ <div class="meta"><span class="pill">${esc(L.time||"2-3 hours")}</span><span class="pill">${esc(L.level||"Beginner")}</span>${BUILT[cur.id]?"":'<span class="pill acc">Written by your AI mentor</span>'}${window.FDECLASS?`<a class="pill acc" href="#class-${key(cur.id)}" title="Teacher, quiz master, classmate and a tracker that remembers your mistakes">Learn it in the AI Classroom</a>`:""}${SN[cur.id]?`<span class="pill" title="Watch the matching session there, then practise on SNA Labs">Selfmade Ninja: ${esc(SN[cur.id])}</span>`:""}</div>
  <p class="why">${fmt(L.why)}</p>
  <div class="gate" id="gate">${gateHTML()}</div>
  ${mode==="high"?fxBox(cur.id):""}
@@ -313,6 +313,7 @@ function route(){const h=location.hash||"#home";let m;
  else if(h==="#explorer"&&window.FDEX){cur=null;curL=null;setLayout(true,"explorer");renderExplorer(null);}
  else if((m=/^#ex-(\d+)-(\d+)$/.exec(h))&&window.FDEX&&FDEX.get(m[1]+"."+m[2])){cur=null;curL=null;setLayout(true,"explorer");renderExplorer(m[1]+"."+m[2]);}
  else if((m=/^#cert-(\d+)$/.exec(h))&&+m[1]>=1&&+m[1]<=COURSE.length){cur=null;curL=null;setLayout(true,"progress");renderCert(+m[1]-1);}
+ else if((m=/^#class(?:-(\d+)-(\d+))?$/.exec(h))&&window.FDECLASS){cur=null;curL=null;setLayout(true,"classroom");renderClassroom(m[1]?m[1]+"."+m[2]:null);}
  else if(h==="#mastery"){cur=null;curL=null;setLayout(true,"mastery");renderMastery();}
  else if(h==="#placement"){cur=null;curL=null;setLayout(true,"mastery");renderPlacement();}
  else if(h==="#review"){cur=null;curL=null;setLayout(true,"mastery");renderReview();}
@@ -409,6 +410,9 @@ Return JSON only: {"verdict":"PASS|REVISE","score":0,"summary":"1-2 sentences","
   L.interview.forEach((q,i)=>{const r=st.iq[i]||{};t+=`\nQ${i+1}. ${q.q}\nMy answer: ${r.text||"(not answered)"}${r.score!=null?`\nMentor score: ${r.score}/10`:""}\n`;});
   t+=`\nASSIGNMENT: ${L.assignment.title}\n\`\`\`python\n${st.code.asg||$('.ed[data-ed="asg"] .src')?.value||""}\n\`\`\`\n${st.assign.verdict?"Mentor verdict: "+st.assign.verdict:""}\n\nPlease review my answers and code before I move to the next lesson.`;copy(t);}
 };
+if(window.FDECLASS)Object.assign(acts,FDECLASS.acts);
+/* ---------- AI Classroom (js/classroom.js) ---------- */
+function renderClassroom(id){if(id&&idx(id)<0)id=null;FDECLASS.render($("#main"),{P:()=>P,save,header,markDay,addXP,getAI,aiErr,md,toast,key,LESSONS,COURSE,lessonData,defaultId:()=>nextLesson().id},id);}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b)return;const f=acts[b.dataset.act];if(f){e.preventDefault();f(b);}});
 document.addEventListener("submit",e=>{if(e.target.id!=="quiz")return;e.preventDefault();const f=e.target,L=curL,st=LS(cur.id);let right=0;const ans={};
  for(const fs of $$(".q",f)){const i=+fs.dataset.i,sel=$("input:checked",fs);if(!sel){toast(`Answer question ${i+1} first`);fs.scrollIntoView({behavior:"smooth",block:"center"});return;}ans[i]=+sel.value;}

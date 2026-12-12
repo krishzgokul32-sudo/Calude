@@ -32,3 +32,12 @@ Each tutor reply, code review and AI-written lesson uses your provider's API cre
 
 ## 4. Host it
 Upload index.html, css/, js/ to GitHub Pages, Netlify or your own hosting.
+
+## 5. AI Classroom (#class)
+Four AI agents teach one lesson: a teacher, a quiz master and a classmate (these two run at the same time),
+and a tracker that saves *why* each wrong answer looked right. The next class opens by fixing those mistakes,
+retests one in Q1, and retires a mistake once you get it right.
+- Code: js/classroom.js (+ the "AI Classroom" styles at the end of css/site.css). No new tables:
+  the tracker's notes live in your progress row, so they sync to Supabase when you are signed in.
+- It uses the same AI as the tutor, so it needs step 3 (the mentor function and one AI secret) and mentor: true.
+- One class = 4 or 5 AI calls. Open it from the top bar (Classroom) or from any lesson ("Learn it in the AI Classroom").
