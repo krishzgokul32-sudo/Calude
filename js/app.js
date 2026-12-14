@@ -310,6 +310,7 @@ function route(){const h=location.hash||"#home";let m;
  else if(h==="#cards"){cur=null;curL=null;setLayout(true,"cards");renderCards();}
  else if(h==="#papers"){cur=null;curL=null;setLayout(true,"papers");renderPapers();}
  else if(h==="#theatre"){cur=null;curL=null;setLayout(true,"theatre");renderTheatre();}
+ else if(h==="#goals"){cur=null;curL=null;setLayout(true,"goals");renderGoals();}
  else if(h==="#explorer"&&window.FDEX){cur=null;curL=null;setLayout(true,"explorer");renderExplorer(null);}
  else if((m=/^#ex-(\d+)-(\d+)$/.exec(h))&&window.FDEX&&FDEX.get(m[1]+"."+m[2])){cur=null;curL=null;setLayout(true,"explorer");renderExplorer(m[1]+"."+m[2]);}
  else if((m=/^#cert-(\d+)$/.exec(h))&&+m[1]>=1&&+m[1]<=COURSE.length){cur=null;curL=null;setLayout(true,"progress");renderCert(+m[1]-1);}
@@ -599,6 +600,7 @@ function renderHome(){const d=doneCount(),p=pctAll(),nx=nextLesson();const atl=[
  <section class="band" style="padding-top:0"><div class="wrap"><p class="kick">Practice hub</p><h2>Practise like the real job</h2><p class="lead">Hands-on labs that check what your code actually does - not what you typed.</p><div class="grid3">
   <a class="tcard reveal" href="#sql"><span class="tico">${TICON[1]}</span><h3>SQL Lab</h3><p style="margin:0;color:var(--mut)">${LABS.SQLEX.length} exercises on a freight database: shipments, invoices, carriers. Run queries and check results.</p><div class="pmeta"><span>${Object.values(P.sql||{}).filter(Boolean).length} of ${LABS.SQLEX.length} solved</span></div></a>
   <a class="tcard reveal" href="#practice"><span class="tico">${TICON[0]}</span><h3>Coding practice</h3><p style="margin:0;color:var(--mut)">${LABS.PROBLEMS.length} interview problems with hidden tests, step-by-step hints and brute-force vs optimal solutions.</p><div class="pmeta"><span>${Object.values(P.prac||{}).filter(s=>s.solved).length} of ${LABS.PROBLEMS.length} solved</span></div></a>
+  <a class="tcard reveal" href="#goals"><span class="tico">${TICON[5]}</span><h3>Goal Planner</h3><p style="margin:0;color:var(--mut)">Set goals for each area of life, break them into monthly milestones and weekly actions, and watch your career goal tick itself as you finish lessons.</p><div class="pmeta"><span>${(P.goals||[]).length} goals &middot; ready-made 6-month plans</span></div></a>
   <a class="tcard reveal" href="#explorer"><span class="tico">${TICON[4]}</span><h3>Concept Explorer</h3><p style="margin:0;color:var(--mut)">Every lesson as an animated system map: watch messages fly, inspect each one field by field, and test yourself in Exam mode.</p><div class="pmeta"><span>${window.FDEX?FDEX.list.length:0} animated concepts &middot; Ctrl+K to search</span></div></a>
   <a class="tcard reveal" href="#theatre"><span class="tico">${TICON[3]}</span><h3>3D Code Theatre</h3><p style="margin:0;color:var(--mut)">Watch every line, condition and variable run as an animated 3D scene - loops, ifs, functions and all.</p><div class="pmeta"><span>5 guided examples + your own code</span></div></a>
   <a class="tcard reveal" href="#cards"><span class="tico">${TICON[2]}</span><h3>Flashcards</h3><p style="margin:0;color:var(--mut)">Every glossary term as flip cards with spaced repetition, a Learn quiz and a Match game.</p><div class="pmeta"><span>${glossItems().length} terms</span></div></a>
@@ -1145,6 +1147,78 @@ function openPalette(){if($(".kp"))return;const d=document.createElement("div");
  inp.onkeydown=e=>{if(e.key==="Escape")close();else if(e.key==="ArrowDown"){e.preventDefault();sel=Math.min(res.length-1,sel+1);draw();}else if(e.key==="ArrowUp"){e.preventDefault();sel=Math.max(0,sel-1);draw();}else if(e.key==="Enter"&&res[sel]){location.hash="#ex-"+key(res[sel].id);close();}};
  draw();inp.focus();}
 document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&(e.key==="k"||e.key==="K")&&window.FDEX){e.preventDefault();openPalette();}});
+
+/* ---------- Goal Planner (dark) ---------- */
+const GAREAS=[["career","Career Growth","💼"],["fitness","Health & Fitness","🧘"],["hobby","Fun & Hobbies","🎨"],["learning","Learning","📚"],["money","Money","💰"],["family","Family & Friends","🏡"],["mind","Mind & Wellbeing","🌿"]];
+const GSTAT=[["todo","Not Started","❌"],["doing","In Progress","▶️"],["done","Achieved","✔️"]];
+const GTPL=[
+ {area:"career",title:"Complete the FDE / Data Science path in 6 months",why:"Move from SAP support into a better-paying AI engineering role.",months:6,
+  ms:[["Python + SQL foundations (Modules 1-2)",[1,2]],["Tooling, APIs & clean code (Modules 3-5) + carrier-API mini project",[3,4,5]],["Data pipelines & ML (Modules 6-7) + invoice reconciliation pipeline",[6,7]],["LLMs & RAG (Modules 8-9) + SOP question-answer bot",[8,9]],["Agents, frameworks & reliability (Modules 10-12) + logistics agent",[10,11,12]],["Deploy, security & FDE skills (Modules 13-17) + capstone, portfolio, 10 applications",[13,14,15,16,17]]],
+  wk:["5 lessons this week (about 1 hour on weekdays)","Flashcards or 1 paper on the commute","3-hour build session on the weekend","Sunday: review the week and plan the next"]},
+ {area:"fitness",title:"Lose 10 kg in 6 months and get athletic",why:"More energy, better health, feel strong.",months:6,
+  ms:[["Record start weight + waist; gym 3x a week; 8k steps a day"],["Gym 4x a week; track food 5 days a week; check: -2 kg"],["Increase weights steadily; sleep 7 hours; check: -4 kg"],["Add 2 cardio sessions a week; check: -6 kg"],["Run 3 km without stopping; check: -8 kg"],["Run 5 km under 35 min; reach -10 kg"]],
+  wk:["Gym sessions done (3-4)","8,000 steps on most days","Protein with every meal","Weigh in once (same day, same time)"]},
+ {area:"hobby",title:"Become a confident drawing artist in 6 months",why:"A creative break from screens and work.",months:6,
+  ms:[["Lines, shapes & basic forms - 15 min a day"],["Perspective: boxes, rooms, streets"],["Light & shading with pencil"],["Faces & figures from reference photos"],["Ink or digital: find your own style"],["Portfolio of 20 finished drawings"]],
+  wk:["Draw 15 minutes on 5 days","1 finished drawing","Copy 1 drawing you admire to learn from it"]}];
+const gid=()=>Math.random().toString(36).slice(2,9);
+const gWeek=(d=new Date())=>{const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const day=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-day);const y=new Date(Date.UTC(t.getUTCFullYear(),0,1));return t.getUTCFullYear()+"-W"+String(Math.ceil(((t-y)/864e5+1)/7)).padStart(2,"0");};
+const gArea=k=>GAREAS.find(a=>a[0]===k)||GAREAS[0];
+function gModPct(mods){const ls=LESSONS.filter(x=>mods.includes(x.m+1));return ls.length?[ls.filter(x=>isDone(x.id)).length,ls.length]:null;}
+function gSync(g){let ch=false;g.ms.forEach(m=>{if(m.mods&&!m.done){const p=gModPct(m.mods);if(p&&p[0]===p[1]){m.done=true;ch=true;}}});
+ const n=g.ms.filter(m=>m.done).length;if(g.ms.length&&n===g.ms.length&&g.status!=="done"){g.status="done";ch=true;}else if(n>0&&g.status==="todo"){g.status="doing";ch=true;}return ch;}
+const gPct=g=>g.status==="done"?100:g.ms.length?Math.round(g.ms.filter(m=>m.done).length/g.ms.length*100):0;
+function gFromTpl(t){const due=new Date();due.setMonth(due.getMonth()+t.months);const start=new Date();
+ return {id:gid(),area:t.area,title:t.title,why:t.why,due:due.toISOString().slice(0,10),status:"todo",created:start.toISOString().slice(0,10),
+  ms:t.ms.map(([x,mods],i)=>{const d=new Date(start);d.setMonth(d.getMonth()+i+1);return {t:x,done:false,by:d.toISOString().slice(0,7),...(mods?{mods}:{})};}),wk:t.wk.slice(),wkd:{}};}
+let GF="all",GEDIT=null;
+function gRing(p,size=120){const r=size/2-10,c=2*Math.PI*r;return `<svg class="gp-ring" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-label="${p}% complete"><circle cx="${size/2}" cy="${size/2}" r="${r}" class="bg"/><circle cx="${size/2}" cy="${size/2}" r="${r}" class="fg" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-p/100)}" transform="rotate(-90 ${size/2} ${size/2})"/><text x="50%" y="52%" dominant-baseline="middle" text-anchor="middle">${p}%</text></svg>`;}
+function goalCard(g){const [,an,ae]=gArea(g.area),p=gPct(g),wk=gWeek(),wd=(g.wkd||{})[wk]||[],days=Math.ceil((new Date(g.due)-new Date())/864e5);
+ return `<article class="gp-card s-${g.status}" data-g="${g.id}">
+ <div class="gp-ch"><span class="gp-area">${ae} ${esc(an)}</span><select class="gp-st" data-gact="status" aria-label="Status">${GSTAT.map(([k,n,e])=>`<option value="${k}" ${g.status===k?"selected":""}>${e} ${n}</option>`).join("")}</select></div>
+ <h3>${esc(g.title)}</h3>${g.why?`<p class="gp-why">${esc(g.why)}</p>`:""}
+ <div class="gp-meta"><span>Due ${esc(new Date(g.due).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"}))}</span><span class="${days<0&&g.status!=="done"?"gp-late":""}">${g.status==="done"?"Done":days<0?Math.abs(days)+" days late":days+" days left"}</span></div>
+ <div class="gp-bar" role="progressbar" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100"><i style="width:${p}%"></i></div><p class="gp-pct">${p}% &middot; ${g.ms.filter(m=>m.done).length}/${g.ms.length} milestones</p>
+ ${g.ms.length?`<h4>Milestones</h4><ul class="gp-ms">${g.ms.map((m,i)=>{const mp=m.mods?gModPct(m.mods):null;return `<li><label><input type="checkbox" data-gact="ms" data-i="${i}" ${m.done?"checked":""}><span>${m.by?`<b>${esc(new Date(m.by+"-01").toLocaleDateString(undefined,{month:"short"}))}</b> `:""}${esc(m.t)}${mp?` <small class="gp-auto">${mp[0]}/${mp[1]} lessons</small>`:""}</span></label></li>`;}).join("")}</ul>`:""}
+ ${g.wk.length?`<h4>This week <small>(${wd.length}/${g.wk.length})</small></h4><ul class="gp-ms gp-wk">${g.wk.map((w,i)=>`<li><label><input type="checkbox" data-gact="wk" data-i="${i}" ${wd.includes(i)?"checked":""}><span>${esc(w)}</span></label></li>`).join("")}</ul>`:""}
+ <div class="gp-acts"><button class="sm" data-gact="edit">Edit</button><button class="sm" data-gact="del">Delete</button></div></article>`;}
+function goalForm(g){g=g||{area:"career",title:"",why:"",due:"",ms:[],wk:[]};
+ return `<form class="gp-form" id="gpform"><h3>${GEDIT?"Edit goal":"Add a goal"}</h3>
+ <div class="gp-row"><label>Area of life<select name="area">${GAREAS.map(([k,n,e])=>`<option value="${k}" ${g.area===k?"selected":""}>${e} ${n}</option>`).join("")}</select></label><label>Deadline<input type="date" name="due" value="${esc(g.due)}" required></label></div>
+ <label>Goal - make it specific and measurable<input name="title" value="${esc(g.title)}" required placeholder="e.g. Lose 10 kg by June 2027"></label>
+ <label>Why it matters to you<input name="why" value="${esc(g.why)}" placeholder="Your reason - read it on hard days"></label>
+ <div class="gp-row"><label>Milestones (one per line)<textarea name="ms" rows="5" placeholder="Month 1: ...">${esc(g.ms.map(m=>m.t).join("\n"))}</textarea></label><label>Weekly actions (one per line)<textarea name="wk" rows="5" placeholder="Gym 3x">${esc(g.wk.join("\n"))}</textarea></label></div>
+ <div class="acts"><button class="pri" type="submit">${GEDIT?"Save changes":"Add goal"}</button>${GEDIT?'<button type="button" data-gact="cancel">Cancel</button>':""}</div></form>`;}
+function renderGoals(){P.goals=P.goals||[];let ch=false;P.goals.forEach(g=>{if(gSync(g))ch=true;});if(ch)save();
+ const G=P.goals,tot=G.length,done=G.filter(g=>g.status==="done").length,doing=G.filter(g=>g.status==="doing").length,avg=tot?Math.round(G.reduce((a,g)=>a+gPct(g),0)/tot):0;
+ const list=GF==="all"?G:G.filter(g=>g.area===GF),wk=gWeek(),wkTot=G.reduce((a,g)=>a+g.wk.length,0),wkDone=G.reduce((a,g)=>a+(((g.wkd||{})[wk]||[]).length),0);
+ const used=GAREAS.filter(([k])=>G.some(g=>g.area===k));
+ $("#main").innerHTML=`<div class="gp"><section class="band gp-hero"><div class="wrap gp-top"><div><p class="kick">Goal Planner</p><h1>Plan it. Track it. Achieve it.</h1><p class="lead">Set goals for each area of life, break them into monthly milestones and weekly actions, and tick them off. Career milestones tick themselves as you finish course lessons.</p></div>${gRing(avg,140)}</div>
+  <div class="wrap gp-stats"><div><b>${tot}</b><span>Goals</span></div><div><b>${GSTAT[0][2]} ${tot-done-doing}</b><span>Not started</span></div><div><b>${GSTAT[1][2]} ${doing}</b><span>In progress</span></div><div><b>${GSTAT[2][2]} ${done}</b><span>Achieved</span></div><div><b>${wkDone}/${wkTot}</b><span>This week's actions</span></div></div></section>
+ <section class="band" style="padding-top:20px"><div class="wrap">
+  ${tot?`<div class="gp-areas"><button class="${GF==="all"?"on":""}" data-gact="filter" data-a="all">All <small>${tot}</small></button>${used.map(([k,n,e])=>{const c=G.filter(g=>g.area===k),a=c.filter(g=>g.status==="done").length;return `<button class="${GF===k?"on":""}" data-gact="filter" data-a="${k}">${e} ${n} <small>${a}/${c.length} achieved</small></button>`;}).join("")}</div>
+  <div class="gp-grid">${list.map(goalCard).join("")}</div>`:`<div class="gp-empty"><h2>No goals yet</h2><p class="lead">Start from a ready-made plan below, or write your own.</p></div>`}
+  <h2 class="gp-h">Start from a plan</h2><p class="lead">Each plan has 6 monthly milestones and weekly actions. Edit anything after adding.</p>
+  <div class="gp-tpls">${GTPL.map((t,i)=>{const [,an,ae]=gArea(t.area),has=G.some(g=>g.title===t.title);return `<div class="gp-tpl"><span class="gp-area">${ae} ${an}</span><h3>${esc(t.title)}</h3><ol>${t.ms.map(m=>`<li>${esc(m[0])}</li>`).join("")}</ol><button class="${has?"":"pri"}" data-gact="tpl" data-i="${i}" ${has?"disabled":""}>${has?"Added":"Add this plan"}</button></div>`;}).join("")}</div>
+  <div id="gpformwrap">${goalForm(GEDIT?G.find(g=>g.id===GEDIT):null)}</div>
+ </div></section></div>`;
+ $("#gpform").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),lines=s=>String(s||"").split("\n").map(x=>x.trim()).filter(Boolean);
+  const ms=lines(f.get("ms")),wk=lines(f.get("wk"));
+  if(GEDIT){const g=P.goals.find(x=>x.id===GEDIT);Object.assign(g,{area:f.get("area"),title:f.get("title").trim(),why:f.get("why").trim(),due:f.get("due"),wk});
+   g.ms=ms.map(t=>g.ms.find(m=>m.t===t)||{t,done:false});GEDIT=null;toast("Goal updated");}
+  else{P.goals.push({id:gid(),area:f.get("area"),title:f.get("title").trim(),why:f.get("why").trim(),due:f.get("due"),status:"todo",created:new Date().toISOString().slice(0,10),ms:ms.map(t=>({t,done:false})),wk,wkd:{}});addXP(10,"New goal");toast("Goal added");}
+  save();renderGoals();};}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-gact]");if(!b||!b.closest(".gp"))return;const a=b.dataset.gact,card=b.closest("[data-g]"),g=card&&P.goals.find(x=>x.id===card.dataset.g);
+ if(a==="filter"){GF=b.dataset.a;renderGoals();}
+ else if(a==="tpl"){P.goals.push(gFromTpl(GTPL[+b.dataset.i]));save();addXP(10,"New goal");renderGoals();}
+ else if(a==="edit"&&g){GEDIT=g.id;renderGoals();$("#gpformwrap").scrollIntoView({behavior:"smooth"});}
+ else if(a==="cancel"){GEDIT=null;renderGoals();}
+ else if(a==="del"&&g){if(card.dataset.confirm){P.goals=P.goals.filter(x=>x!==g);save();renderGoals();toast("Goal deleted");}else{card.dataset.confirm=1;b.textContent="Tap again to delete";setTimeout(()=>{if(b.isConnected){delete card.dataset.confirm;b.textContent="Delete";}},3000);}}});
+document.addEventListener("change",e=>{const b=e.target.closest("[data-gact]");if(!b||!b.closest(".gp"))return;const card=b.closest("[data-g]"),g=card&&P.goals.find(x=>x.id===card.dataset.g);if(!g)return;const a=b.dataset.gact;
+ if(a==="status"){const was=g.status;g.status=b.value;if(b.value==="done"&&was!=="done"){addXP(50,"Goal achieved");}}
+ if(a==="ms"){g.ms[+b.dataset.i].done=b.checked;if(b.checked)addXP(5,"Milestone");const before=g.status;gSync(g);if(g.status==="done"&&before!=="done")addXP(50,"Goal achieved");if(!b.checked&&g.status==="done")g.status="doing";}
+ if(a==="wk"){const wk=gWeek();g.wkd=g.wkd||{};const s=new Set(g.wkd[wk]||[]);b.checked?s.add(+b.dataset.i):s.delete(+b.dataset.i);g.wkd[wk]=[...s];if(b.checked&&s.size===g.wk.length)addXP(10,"Full week");}
+ save();renderGoals();});
 
 /* ---------- start ---------- */
 renderAccount();if(SBMODE)initSB();else if(APIMODE)initAPI();
