@@ -13,7 +13,7 @@ const verdict=m=>m.k==="rule"&&m.payload&&typeof m.payload.result==="boolean"?m.
 const LIST=[],BY={};
 function norm(f){const a=f.a.split("|").map(s=>{const [k,i,...n]=s.split(":");return {k,i:ICON[i]?i:"box",n:n.join(":")};});const ix=Object.fromEntries(a.map((x,j)=>[x.k,j]));
  const s=f.s.map(([from,to,label,k,payload,why])=>({from:ix[from],to:ix[to],label,k,payload:payload??null,why:why||""}));
- s.forEach((m,j)=>{if(m.from===undefined||m.to===undefined)console.warn("FDEX: unknown actor in",f.id,j);m.k=kindOf(m);});return {id:f.id,t:f.t,actors:a,steps:s,o:f.o||null,rel:f.rel||[],c:f.c||""};}
+ s.forEach((m,j)=>{if(m.from===undefined||m.to===undefined)console.warn("FDEX: unknown actor in",f.id,j);m.k=kindOf(m);});return {id:f.id,t:f.t,actors:a,steps:s,o:f.o||null,rel:f.rel||[],c:f.c||"",m:f.m||(/^\d+\./.test(f.id)?+f.id.split(".")[0]:null),code:f.code||""};}
 function add(raw){raw.forEach(f=>{const n=norm(f);if(!BY[n.id])LIST.push(n);BY[n.id]=n;});}
 if(window.FDE_FLOWS)add(window.FDE_FLOWS);
 

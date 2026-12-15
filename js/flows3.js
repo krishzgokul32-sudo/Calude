@@ -30,9 +30,9 @@
  ["re","car","ask 4 carriers at once","req",{carriers:4,timeout_s:8},"Calls run in parallel so the slowest carrier doesn't hold everyone up."],
  ["car","re","3 rates, 1 timeout","res",{A:"$1,950 / 18 days",B:"$1,840 / 20 days",C:"$1,790 / 26 days",D:"timeout"},""],
  ["re","re","cheapest with transit ≤ 21 days","rule",{rule:"min(price) where transit ≤ 21",chosen:"B: $1,840",result:true},"Business rule: carrier C is cheaper but too slow for this customer."],
- ["re","re","margin at least 12%?","rule",{buy:"$1,840",sell:"$2,090",margin:"12.0%",result:true},""],
+ ["re","re","margin at least 12%?","rule",{buy:"$1,840",sell:"$2,091",margin:"12.0%",result:true},""],
  ["re","llm","write the quote email","req",null,""],
- ["llm","pt","quote valid 7 days","res",{sell:"$2,090 per container",valid_until:"7 days"},""],
+ ["llm","pt","quote valid 7 days","res",{sell:"$2,091 per container",valid_until:"7 days"},""],
  ["cus","cw","accept → booking","evt",{booking:"BKG-2291"},""]]},
 {id:"B4",t:"Shipment delay: exception agent",c:"Logistics operations",rel:["10.1","7.3","11.3"],o:{before:"Customers learn about delays too late",after:"Notified within 15 minutes with a new plan",kpi:"Complaints −35%"},
  a:"tms:tms:Tracking events|ag:agent:Exception agent|ml:chart:Delay model|ops:user:Ops team|cus:mail:Customer",s:[

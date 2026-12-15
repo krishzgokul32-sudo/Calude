@@ -314,6 +314,7 @@ function route(){const h=location.hash||"#home";let m;
  else if(h==="#papers"){cur=null;curL=null;setLayout(true,"papers");renderPapers();}
  else if(h==="#theatre"){cur=null;curL=null;setLayout(true,"theatre");renderTheatre();}
  else if(h==="#goals"){cur=null;curL=null;setLayout(true,"goals");renderGoals();}
+ else if(h==="#cases"&&window.FDEX){cur=null;curL=null;setLayout(true,"cases");renderCases();}
  else if(h==="#explorer"&&window.FDEX){cur=null;curL=null;setLayout(true,"explorer");renderExplorer(null);}
  else if((m=/^#ex-(\d+)-(\d+)$/.exec(h))&&window.FDEX&&FDEX.get(m[1]+"."+m[2])){cur=null;curL=null;setLayout(true,"explorer");renderExplorer(m[1]+"."+m[2]);}
  else if((m=/^#ex-(B\d+)$/.exec(h))&&window.FDEX&&FDEX.get(m[1])){cur=null;curL=null;setLayout(true,"explorer");renderExplorer(m[1]);}
@@ -605,7 +606,8 @@ function renderHome(){const d=doneCount(),p=pctAll(),nx=nextLesson();const atl=[
   <a class="tcard reveal" href="#sql"><span class="tico">${TICON[1]}</span><h3>SQL Lab</h3><p style="margin:0;color:var(--mut)">${LABS.SQLEX.length} exercises on a freight database: shipments, invoices, carriers. Run queries and check results.</p><div class="pmeta"><span>${Object.values(P.sql||{}).filter(Boolean).length} of ${LABS.SQLEX.length} solved</span></div></a>
   <a class="tcard reveal" href="#practice"><span class="tico">${TICON[0]}</span><h3>Coding practice</h3><p style="margin:0;color:var(--mut)">${LABS.PROBLEMS.length} interview problems with hidden tests, step-by-step hints and brute-force vs optimal solutions.</p><div class="pmeta"><span>${Object.values(P.prac||{}).filter(s=>s.solved).length} of ${LABS.PROBLEMS.length} solved</span></div></a>
   <a class="tcard reveal" href="#goals"><span class="tico">${TICON[5]}</span><h3>Goal Planner</h3><p style="margin:0;color:var(--mut)">Set goals for each area of life, break them into monthly milestones and weekly actions, and watch your career goal tick itself as you finish lessons.</p><div class="pmeta"><span>${(P.goals||[]).length} goals &middot; ready-made 6-month plans</span></div></a>
-  <a class="tcard reveal" href="#explorer"><span class="tico">${TICON[4]}</span><h3>Concept Explorer</h3><p style="margin:0;color:var(--mut)">Every lesson - and 12 real business cases like Order-to-Cash and 3-way match - as an animated system map with business rules, narration and Exam mode.</p><div class="pmeta"><span>${window.FDEX?FDEX.list.length:0} animated flows &middot; Ctrl+K to search</span></div></a>
+  <a class="tcard reveal" href="#cases"><span class="tico">${TICON[6]||TICON[0]}</span><h3>Business Cases</h3><p style="margin:0;color:var(--mut)">All 17 modules solved as real business problems - Order-to-Cash, 3-way match, detention billing, auto-scaling, PII masking and more - with YES/NO business rules and runnable logic.</p><div class="pmeta"><span>${window.FDEX?FDEX.list.filter(f=>/^B/.test(f.id)).length:0} cases &middot; every module</span></div></a>
+  <a class="tcard reveal" href="#explorer"><span class="tico">${TICON[4]}</span><h3>Concept Explorer</h3><p style="margin:0;color:var(--mut)">Every lesson - and ${window.FDEX?FDEX.list.filter(f=>/^B/.test(f.id)).length:0} business cases like Order-to-Cash and 3-way match - as an animated system map with business rules, narration and Exam mode.</p><div class="pmeta"><span>${window.FDEX?FDEX.list.length:0} animated flows &middot; Ctrl+K to search</span></div></a>
   <a class="tcard reveal" href="#theatre"><span class="tico">${TICON[3]}</span><h3>3D Code Theatre</h3><p style="margin:0;color:var(--mut)">Watch every line, condition and variable run as an animated 3D scene - loops, ifs, functions and all.</p><div class="pmeta"><span>5 guided examples + your own code</span></div></a>
   <a class="tcard reveal" href="#cards"><span class="tico">${TICON[2]}</span><h3>Flashcards</h3><p style="margin:0;color:var(--mut)">Every glossary term as flip cards with spaced repetition, a Learn quiz and a Match game.</p><div class="pmeta"><span>${glossItems().length} terms</span></div></a>
  </div></div></section>
@@ -628,7 +630,8 @@ function renderModule(mi){const m=COURSE[mi],ls=modLessons(mi),d=modDone(mi),ti=
   return `<a class="lcard ${s} reveal" href="#l-${key(x.id)}"><span class="lnum">${x.id}</span><span><b>${esc(x.t)}</b><br><small style="color:var(--mut)">${s==="done"?"Completed":s==="open"?(ready?"Ready to learn":"Ready - your mentor writes it when you open it"):"Locked - finish the lesson before it"}</small></span><span class="pill ${s==="done"?"ok":s==="open"?"acc":""}">${s==="done"?"Review":s==="open"?"Start":"Locked"}</span></a>`;}).join("")}
   <div class="acts" style="margin-top:18px">${mi>0?`<a class="btn" href="#m-${mi}">&larr; Module ${mi}</a>`:""}${mi<COURSE.length-1?`<a class="btn" href="#m-${mi+2}">Module ${mi+2} &rarr;</a>`:""}</div>
   ${LABS.PAPERS.some(x=>x.m===mi)?`<section class="sec"><h2>Papers for this module</h2><p class="lead">Short reads that explain where these ideas came from. <a href="#papers">All papers</a></p>${LABS.PAPERS.filter(x=>x.m===mi).map(paperCard).join("")}</section>`:""}
-  ${window.FDEX?`<section class="sec"><h2>Animated concepts</h2><p class="lead">Watch each lesson's idea run before you read it.</p><div class="ex-chips">${ls.map(x=>FDEX.get(x.id)?`<a class="ex-chip" href="#ex-${key(x.id)}"><span class="ex-id">${x.id}</span>${esc(FDEX.get(x.id).t)}</a>`:"").join("")}</div></section>`:""}
+  ${window.FDEX?`<section class="sec"><h2>Business cases for this module</h2><p class="lead">Real business processes built on this module's skills - with the business rules as YES/NO decisions and the logic as runnable Python.</p><div class="ex-chips">${FDEX.list.filter(f=>isBiz(f)&&f.m===mi+1).map(f=>`<a class="ex-chip biz" href="#ex-${key(f.id)}"><span class="ex-id">${f.id}</span>${esc(f.t)}</a>`).join("")}</div></section>
+  <section class="sec"><h2>Animated concepts</h2><p class="lead">Watch each lesson's idea run before you read it.</p><div class="ex-chips">${ls.map(x=>FDEX.get(x.id)?`<a class="ex-chip" href="#ex-${key(x.id)}"><span class="ex-id">${x.id}</span>${esc(FDEX.get(x.id).t)}</a>`:"").join("")}</div></section>`:""}
   ${atlasHTML(mi)}`,960)}`;}
 
 function renderProgress(){const d=doneCount(),p=pctAll(),days=new Set(P.days);
@@ -1121,6 +1124,7 @@ async function play3D(box,ed){const {code,stdin}=edVals(ed);box.innerHTML='<p cl
  if(!window.FDE3D){box.innerHTML='<p class="lead">The 3D engine did not load. Refresh the page and try again.</p>';return;}
  await FDE3D.mount(box,{code,steps:d.steps,out:d.out,err:d.err});if(!P.th3d){P.th3d=1;addXP(10,"3D theatre");save();}}
 Object.assign(acts,{
+ exfilt(b){EXF=b.dataset.k;$$(".ex-filt button").forEach(x=>{const on=x===b;x.classList.toggle("on",on);x.setAttribute("aria-pressed",on);});$(".ex-list").innerHTML=exList();},
  viz3d(b){const ed=b.closest(".ed"),V=VIZ[ed.dataset.ed];if(!V)return;vizStop(ed);if(!window.FDE3D){toast("The 3D engine did not load - refresh and try again.");return;}FDE3D.openModal({code:V.code,steps:V.steps,out:V.out,err:V.err,start:V.i});},
  thpick(b){THI=+b.dataset.i;renderTheatre();},
  th3d(){play3D($("#thbox"),$('.ed[data-ed="th-ed"]'));$("#thbox").scrollIntoView({behavior:"smooth",block:"start"});}
@@ -1135,19 +1139,20 @@ function mountFx(root){if(!window.FDEX)return;root.querySelectorAll(".fx-slot:no
  FDEX.mount(s,FDEX.get(id),{onDone:()=>fxProgress(id),onExam:(a,b)=>{fxProgress(id,a,b);toast(`Exam: ${a}/${b}`+(a===b?" - perfect!":""));}});});}
 new MutationObserver(()=>mountFx(document.getElementById("main"))).observe(document.getElementById("main"),{childList:true,subtree:true});
 let EXQ="";
-const isBiz=f=>/^B\d+$/.test(f.id);
-const exGroup=f=>isBiz(f)?"Business case"+(f.c?" · "+f.c:""):"Module "+f.id.split(".")[0]+" · "+COURSE[+f.id.split(".")[0]-1].t;
-function exList(){const q=EXQ.trim().toLowerCase(),fx=P.fx||{};let h="";
- const biz=FDEX.list.filter(f=>isBiz(f)&&(!q||(f.t+" "+f.c+" business case "+f.id).toLowerCase().includes(q)));
- if(biz.length)h+=`<p class="ex-mod ex-bizh">Business cases</p>`+biz.map(f=>{const o=fx[f.id]||{};return `<a class="ex-item" href="#ex-${key(f.id)}" data-id="${f.id}"><span class="ex-id">${f.id}</span><span class="ex-t">${esc(f.t)}</span>${o.ex?`<span class="pill acc">${o.ex}</span>`:o.w?`<span class="ex-tick" aria-label="Watched">${TICK}</span>`:""}</a>`;}).join("");
- COURSE.forEach((m,mi)=>{const items=FDEX.list.filter(f=>+f.id.split(".")[0]===mi+1&&(!q||(f.t+" "+m.t+" "+f.id).toLowerCase().includes(q)));if(!items.length)return;
-  h+=`<p class="ex-mod">Module ${mi+1} &middot; ${esc(m.t)}</p>`+items.map(f=>{const o=fx[f.id]||{};return `<a class="ex-item" href="#ex-${key(f.id)}" data-id="${f.id}"><span class="ex-id">${f.id}</span><span class="ex-t">${esc(f.t)}</span>${o.ex?`<span class="pill acc">${o.ex}</span>`:o.w?`<span class="ex-tick" aria-label="Watched">${TICK}</span>`:""}</a>`;}).join("");});
- return h||'<p class="lead">No concept matches. Try another word.</p>';}
-function renderExplorer(id){const all=[...FDEX.list.filter(isBiz),...FDEX.list.filter(x=>!isBiz(x))],f=FDEX.get(id)||all[0],i=all.indexOf(f),fx=P.fx||{},watched=all.filter(x=>(fx[x.id]||{}).w).length,les=LESSONS.find(x=>x.id===f.id);
+const isBiz=f=>/^B\d+$/.test(f.id);let EXF="all";
+const exGroup=f=>"Module "+f.m+" · "+(COURSE[f.m-1]||{}).t+(isBiz(f)?" · Business case":"");
+const exOrder=()=>{const out=[];COURSE.forEach((c,mi)=>{FDEX.list.filter(f=>isBiz(f)&&f.m===mi+1).forEach(f=>out.push(f));FDEX.list.filter(f=>!isBiz(f)&&f.m===mi+1).forEach(f=>out.push(f));});FDEX.list.filter(f=>!out.includes(f)).forEach(f=>out.push(f));return out;};
+function exItem(f){const o=(P.fx||{})[f.id]||{};return `<a class="ex-item${isBiz(f)?" biz":""}" href="#ex-${key(f.id)}" data-id="${f.id}"><span class="ex-id">${f.id}</span><span class="ex-t">${esc(f.t)}</span>${o.ex?`<span class="pill acc">${o.ex}</span>`:o.w?`<span class="ex-tick" aria-label="Watched">${TICK}</span>`:""}</a>`;}
+function exList(){const q=EXQ.trim().toLowerCase();let h="";
+ COURSE.forEach((m,mi)=>{const items=exOrder().filter(f=>f.m===mi+1&&(EXF==="all"||(EXF==="biz")===isBiz(f))&&(!q||(f.t+" "+m.t+" "+f.id+" "+(f.c||"")+(isBiz(f)?" business case":"")).toLowerCase().includes(q)));if(!items.length)return;
+  h+=`<p class="ex-mod">Module ${mi+1} &middot; ${esc(m.t)}</p>`+items.map(exItem).join("");});
+ return h||'<p class="lead">Nothing matches. Try another word.</p>';}
+function renderExplorer(id){const all=exOrder(),f=FDEX.get(id)||all[0],i=all.indexOf(f),fx=P.fx||{},watched=all.filter(x=>(fx[x.id]||{}).w).length,les=LESSONS.find(x=>x.id===f.id);
  const nBiz=all.filter(isBiz).length,used=FDEX.list.filter(x=>isBiz(x)&&x.rel.includes(f.id));
- $("#main").innerHTML=`<section class="band ex-hero"><div class="wrap"><p class="kick">Concept Explorer</p><h1>Watch every concept work</h1><p class="lead">${all.length-nBiz} animated concepts - one for every lesson - plus ${nBiz} real business cases with their business rules. Messages fly between the parts of the system; the log and inspector show exactly what each one carries. <b>${watched}</b> watched so far.</p></div></section>
- <section class="band" style="padding-top:18px"><div class="wrap ex-grid"><div class="ex-side"><input class="ex-q" type="search" placeholder="Search concepts (Ctrl+K)" value="${esc(EXQ)}" aria-label="Search concepts"><nav class="ex-list">${exList()}</nav></div>
+ $("#main").innerHTML=`<section class="band ex-hero"><div class="wrap"><p class="kick">Concept Explorer</p><h1>Watch every concept work</h1><p class="lead">${all.length-nBiz} animated concepts - one for every lesson - plus ${nBiz} business cases (2 or more for every module) with their business rules and runnable Python logic. Messages fly between the parts of the system; the log and inspector show exactly what each one carries. <b>${watched}</b> watched so far.</p></div></section>
+ <section class="band" style="padding-top:18px"><div class="wrap ex-grid"><div class="ex-side"><input class="ex-q" type="search" placeholder="Search concepts (Ctrl+K)" value="${esc(EXQ)}" aria-label="Search concepts"><div class="ex-filt" role="group" aria-label="Show">${[["all","All"],["biz","Business cases"],["les","Lesson concepts"]].map(([k,t])=>`<button class="${EXF===k?"on":""}" data-act="exfilt" data-k="${k}" aria-pressed="${EXF===k}">${t}</button>`).join("")}</div><nav class="ex-list">${exList()}</nav></div>
  <div class="ex-main"><p class="crumb" style="margin:0">${esc(exGroup(f))}</p><h2 style="margin:4px 0 12px">${f.id} &middot; ${esc(f.t)}</h2><div class="fx-slot" data-flow="${f.id}"></div>
+ ${f.code?`<section class="ex-code"><h3>The business logic in Python</h3><p class="lead">This is the rule from the animation as real code. Press <b>Run</b>, step through it with <b>Visualize</b>, or press <b>&#128266; Explain</b> to hear every line. Change the numbers and see the decision change.</p>${editor("bz-"+f.id,f.code,"")}</section>`:""}
  ${f.rel.length?`<div class="ex-rel"><span>Lessons behind this case:</span>${f.rel.map(r=>{const l=LESSONS.find(x=>x.id===r);return l?`<a class="ex-chip" href="#l-${key(r)}"><span class="ex-id">${r}</span>${esc(l.t)}</a>`:"";}).join("")}</div>`:""}
  ${used.length?`<div class="ex-rel"><span>See it in a business case:</span>${used.map(x=>`<a class="ex-chip biz" href="#ex-${key(x.id)}"><span class="ex-id">${x.id}</span>${esc(x.t)}</a>`).join("")}</div>`:""}
  <div class="acts" style="margin-top:14px">${i>0?`<a class="btn" href="#ex-${key(all[i-1].id)}">&larr; ${esc(all[i-1].t)}</a>`:""}${les?`<a class="btn" href="#l-${key(les.id)}">Open Lesson ${les.id}</a>`:""}${i<all.length-1?`<a class="btn pri" href="#ex-${key(all[i+1].id)}">${esc(all[i+1].t)} &rarr;</a>`:""}</div></div></div></section>`;
@@ -1386,6 +1391,20 @@ Object.assign(acts,{
   const box=$("#coachsay");if(box){box.hidden=false;box.textContent=t;}FDEV.speak(t,{force:true}).then(()=>{b.classList.remove("on");b.innerHTML=old;});}});
 window.addEventListener("hashchange",()=>{if(window.FDEV)FDEV.stop();Object.values(XPL).forEach(x=>x.stop());});
 if(window.FDEV&&FDEV.ok){const tr=$(".tright");if(tr)tr.insertBefore(FDEV.control(),$("#acct"));}
+
+/* ---------- Business Cases: all 17 modules at a glance ---------- */
+let CASEDEP="all";
+const DEPT=c=>/financ|billing/i.test(c)?"Finance & billing":/logistic|operations|pricing/i.test(c)&&!/^it /i.test(c)?"Logistics & operations":/customer|support|account/i.test(c)?"Customer service":/it oper|infra|integr/i.test(c)?"IT & integration":/analytic|quality/i.test(c)?"Data & quality":/complian|secur/i.test(c)?"Security & compliance":"FDE & career";
+function renderCases(){const B=FDEX.list.filter(isBiz),deps=[...new Set(B.map(f=>DEPT(f.c||"")))].sort(),fx=P.fx||{};
+ const show=B.filter(f=>CASEDEP==="all"||DEPT(f.c||"")===CASEDEP),watched=B.filter(f=>(fx[f.id]||{}).w).length;
+ $("#main").innerHTML=`<section class="band cs-hero"><div class="wrap"><p class="kick">Business cases</p><h1>Every module, solved like a real business problem</h1><p class="lead">${B.length} end-to-end cases across all ${COURSE.length} modules. Each one shows the process as an animation, the <b>business rules</b> as YES/NO decisions, the <b>before &rarr; after impact</b>, and the <b>logic as runnable code</b> you can explain line by line. <b>${watched}/${B.length}</b> watched.</p>
+  <div class="ex-filt cs-filt" role="group" aria-label="Filter by department"><button class="${CASEDEP==="all"?"on":""}" data-act="casedep" data-k="all">All departments</button>${deps.map(d=>`<button class="${CASEDEP===d?"on":""}" data-act="casedep" data-k="${esc(d)}">${esc(d)}</button>`).join("")}</div></div></section>
+ ${WRAP(`<div class="cs-grid">${COURSE.map((m,mi)=>{const cs=show.filter(f=>f.m===mi+1);if(!cs.length)return "";return `<section class="cs-mod"><a class="cs-mh" href="#m-${mi+1}"><span class="cs-num">${mi+1}</span><span>${esc(m.t)}</span></a>
+  ${cs.map(f=>{const rules=f.steps.filter(s=>s.k==="rule"),o=fx[f.id]||{};return `<a class="cs-card" href="#ex-${key(f.id)}"><div class="cs-top"><span class="ex-id">${f.id}</span><span class="cs-dep">${esc(f.c||"")}</span>${o.w?`<span class="ex-tick" aria-label="Watched">${TICK}</span>`:""}</div>
+   <h3>${esc(f.t)}</h3><ul class="cs-rules">${rules.map(r=>`<li><span class="cs-dia" aria-hidden="true">&#9670;</span>${esc(r.label)} <b class="${r.payload&&r.payload.result?"t-ok":"t-no"}">${r.payload&&r.payload.result?"YES":"NO"}</b></li>`).join("")}</ul>
+   ${f.o?`<p class="cs-imp"><span>${esc(f.o.before)}</span> &rarr; <span>${esc(f.o.after)}</span></p>${f.o.kpi?`<span class="fx-kpi cs-kpi">${esc(f.o.kpi)}</span>`:""}`:""}
+   <span class="cs-go">Watch, run &amp; explain &rarr;</span></a>`;}).join("")}</section>`;}).join("")}</div>`,1240)}`;}
+Object.assign(acts,{casedep(b){CASEDEP=b.dataset.k;renderCases();}});
 
 /* ---------- start ---------- */
 renderAccount();if(SBMODE)initSB();else if(APIMODE)initAPI();
