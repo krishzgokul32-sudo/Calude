@@ -101,7 +101,7 @@ function renderNav(){const cm=cur?cur.m:0;let h="";
  $("#nav").innerHTML=h;$("#navintro").textContent=`${COURSE.length} modules, ${LESSONS.length} lessons in ${Object.keys(TRACKS).length} tracks. Finish a lesson's checklist to unlock the next one - no skipping.`;header();}
 function editor(id,code,stdin,keep){ORIG[id]={code,stdin:stdin||""};const st=cur?LS(cur.id):{code:{}};const c=keep&&st.code[id]!=null?st.code[id]:code;
  const rows=Math.min(26,Math.max(4,c.split("\n").length+1));
- return `<div class="ed" data-ed="${id}" ${keep?"data-keep":""}><div class="edbar"><span class="fn">main.py</span><span class="sp"></span><button data-act="copyed">Copy</button><button data-act="reset">Reset</button><button data-act="viz" title="Step through line by line">Visualize</button><button class="run" data-act="run">Run &#9656;</button></div>
+ return `<div class="ed" data-ed="${id}" ${keep?"data-keep":""}><div class="edbar"><span class="fn">main.py</span><span class="sp"></span><button data-act="copyed">Copy</button><button data-act="reset">Reset</button><button data-act="viz" title="Step through line by line">Visualize</button><button class="xpb" data-act="explain" title="Run the code and hear it explained line by line">&#128266; Explain</button><button class="run" data-act="run">Run &#9656;</button></div>
  <textarea class="src" rows="${rows}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Python code">${esc(c)}</textarea>
  <details class="in" ${stdin?"open":""}><summary>Input for input() - one value per line</summary><textarea class="stdin" rows="3" spellcheck="false" aria-label="Program input">${esc(stdin||"")}</textarea></details><pre class="out" hidden></pre></div>`;}
 const cblock = code=>`<div class="cb"><button class="cp" data-act="copypre">Copy</button><pre><code>${hl(code)}</code></pre></div>`;
@@ -211,7 +211,8 @@ function renderChat(){const c=$("#chat");if(!c)return;c.innerHTML=(chats[cur.id]
 
 function lockedHTML(){const i=idx(cur.id);let p=i-1;while(p>0&&!unlocked(p))p--;const pl=LESSONS[p];
  return `<p class="crumb"><a href="#roadmap">Roadmap</a> / <a href="#m-${cur.m+1}">Module ${cur.m+1} &middot; ${esc(cur.mt)}</a></p><h1>Lesson ${cur.id}: ${esc(cur.t)}</h1>
- <div class="panel"><h3>Locked - finish the lessons before it first</h3><p>Every lesson builds on the one before. Complete <b>Lesson ${pl.id}: ${esc(pl.t)}</b> to keep moving.</p><div class="acts"><a href="#l-${key(pl.id)}"><button class="pri">Go to Lesson ${pl.id}</button></a></div></div>`;}
+ <div class="panel"><h3>Locked - finish the lessons before it first</h3><p>Every lesson builds on the one before. Complete <b>Lesson ${pl.id}: ${esc(pl.t)}</b> to keep moving.</p><div class="acts"><a href="#l-${key(pl.id)}"><button class="pri">Go to Lesson ${pl.id}</button></a></div></div>${fxBox(cur.id)}`;}
+
 function genHTML(msg){return `<p class="crumb"><a href="#roadmap">Roadmap</a> / <a href="#m-${cur.m+1}">Module ${cur.m+1} &middot; ${esc(cur.mt)}</a></p><h1>Lesson ${cur.id}: ${esc(cur.t)}</h1>
  <div class="panel"><h3>Your mentor writes this lesson for you</h3><p>It follows the same structure as Lesson 1.1: objectives, concepts, architecture, runnable code, a build, a debugging lab, interview questions, an assignment and an assessment - using logistics and finance examples. It takes about a minute and is saved for next time.</p>
  <div class="acts"><button class="pri" data-act="gen">Write this lesson</button></div><p class="lead" id="genst">${esc(msg||"")}</p></div>${fxBox(cur.id)}`;}
@@ -315,6 +316,7 @@ function route(){const h=location.hash||"#home";let m;
  else if(h==="#goals"){cur=null;curL=null;setLayout(true,"goals");renderGoals();}
  else if(h==="#explorer"&&window.FDEX){cur=null;curL=null;setLayout(true,"explorer");renderExplorer(null);}
  else if((m=/^#ex-(\d+)-(\d+)$/.exec(h))&&window.FDEX&&FDEX.get(m[1]+"."+m[2])){cur=null;curL=null;setLayout(true,"explorer");renderExplorer(m[1]+"."+m[2]);}
+ else if((m=/^#ex-(B\d+)$/.exec(h))&&window.FDEX&&FDEX.get(m[1])){cur=null;curL=null;setLayout(true,"explorer");renderExplorer(m[1]);}
  else if((m=/^#cert-(\d+)$/.exec(h))&&+m[1]>=1&&+m[1]<=COURSE.length){cur=null;curL=null;setLayout(true,"progress");renderCert(+m[1]-1);}
  else if((m=/^#class(?:-(\d+)-(\d+))?$/.exec(h))&&window.FDECLASS){cur=null;curL=null;setLayout(true,"classroom");renderClassroom(m[1]?m[1]+"."+m[2]:null);}
  else if(h==="#mastery"){cur=null;curL=null;setLayout(true,"mastery");renderMastery();}
@@ -603,7 +605,7 @@ function renderHome(){const d=doneCount(),p=pctAll(),nx=nextLesson();const atl=[
   <a class="tcard reveal" href="#sql"><span class="tico">${TICON[1]}</span><h3>SQL Lab</h3><p style="margin:0;color:var(--mut)">${LABS.SQLEX.length} exercises on a freight database: shipments, invoices, carriers. Run queries and check results.</p><div class="pmeta"><span>${Object.values(P.sql||{}).filter(Boolean).length} of ${LABS.SQLEX.length} solved</span></div></a>
   <a class="tcard reveal" href="#practice"><span class="tico">${TICON[0]}</span><h3>Coding practice</h3><p style="margin:0;color:var(--mut)">${LABS.PROBLEMS.length} interview problems with hidden tests, step-by-step hints and brute-force vs optimal solutions.</p><div class="pmeta"><span>${Object.values(P.prac||{}).filter(s=>s.solved).length} of ${LABS.PROBLEMS.length} solved</span></div></a>
   <a class="tcard reveal" href="#goals"><span class="tico">${TICON[5]}</span><h3>Goal Planner</h3><p style="margin:0;color:var(--mut)">Set goals for each area of life, break them into monthly milestones and weekly actions, and watch your career goal tick itself as you finish lessons.</p><div class="pmeta"><span>${(P.goals||[]).length} goals &middot; ready-made 6-month plans</span></div></a>
-  <a class="tcard reveal" href="#explorer"><span class="tico">${TICON[4]}</span><h3>Concept Explorer</h3><p style="margin:0;color:var(--mut)">Every lesson as an animated system map: watch messages fly, inspect each one field by field, and test yourself in Exam mode.</p><div class="pmeta"><span>${window.FDEX?FDEX.list.length:0} animated concepts &middot; Ctrl+K to search</span></div></a>
+  <a class="tcard reveal" href="#explorer"><span class="tico">${TICON[4]}</span><h3>Concept Explorer</h3><p style="margin:0;color:var(--mut)">Every lesson - and 12 real business cases like Order-to-Cash and 3-way match - as an animated system map with business rules, narration and Exam mode.</p><div class="pmeta"><span>${window.FDEX?FDEX.list.length:0} animated flows &middot; Ctrl+K to search</span></div></a>
   <a class="tcard reveal" href="#theatre"><span class="tico">${TICON[3]}</span><h3>3D Code Theatre</h3><p style="margin:0;color:var(--mut)">Watch every line, condition and variable run as an animated 3D scene - loops, ifs, functions and all.</p><div class="pmeta"><span>5 guided examples + your own code</span></div></a>
   <a class="tcard reveal" href="#cards"><span class="tico">${TICON[2]}</span><h3>Flashcards</h3><p style="margin:0;color:var(--mut)">Every glossary term as flip cards with spaced repetition, a Learn quiz and a Match game.</p><div class="pmeta"><span>${glossItems().length} terms</span></div></a>
  </div></div></section>
@@ -877,8 +879,9 @@ function vizRender(ed){const V=VIZ[ed.dataset.ed];if(!V)return;const box=$(".viz
  $(".vz-frame",box).textContent=s.f==="<module>"?"Main program":`Inside ${s.f}()`+(s.e==="return"?" - returning":"");
  $(".vz-out",box).textContent=V.out.slice(0,s.o)||" ";
  $(".vz-pos",box).textContent=`Step ${i+1} of ${n} · line ${s.l}`;
- const r=$(".vz-range",box);r.max=Math.max(0,n-1);r.value=i;}
-function vizStop(ed){const V=VIZ[ed.dataset.ed];if(V&&V.t){clearInterval(V.t);V.t=null;}const b=$('[data-act="vzplay"]',ed);if(b)b.textContent="Play";}
+ const r=$(".vz-range",box);r.max=Math.max(0,n-1);r.value=i;
+ if(window.FDE3D){V.info=V.info||FDE3D.analyse(V.code,V.steps);const h=FDE3D.narrate(i,V.steps,V.info,V.out);const sy=$(".vz-say",box);if(sy)sy.innerHTML=`<span class="th-line">${s.e==="return"?esc(s.f)+"() returns":"Line "+s.l}</span> `+h;V.say=window.FDEV?FDEV.speak((s.e==="return"?"":"Line "+s.l+". ")+h):Promise.resolve(false);}}
+function vizStop(ed){const V=VIZ[ed.dataset.ed];if(V&&V.t){clearTimeout(V.t);V.t=null;if(window.FDEV)FDEV.stop();}const b=$('[data-act="vzplay"]',ed);if(b)b.textContent="Play";}
 async function vizStart(ed){const {code,stdin}=edVals(ed);let box=$(".viz",ed);
  if(!box){box=document.createElement("div");box.className="viz";ed.append(box);}
  box.innerHTML=`<p class="vz-load">Tracing your code step by step&hellip;</p>`;markDay();
@@ -890,6 +893,7 @@ async function vizStart(ed){const {code,stdin}=edVals(ed);let box=$(".viz",ed);
  <div class="vz-ctl"><button data-act="vzfirst" aria-label="First step">&laquo;</button><button data-act="vzprev" aria-label="Previous step">&lsaquo; Back</button><button class="run" data-act="vzplay">Play</button><button data-act="vznext" aria-label="Next step">Next &rsaquo;</button><button data-act="vzlast" aria-label="Last step">&raquo;</button>
  <select class="vz-speed" aria-label="Speed"><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option></select><span class="vz-pos"></span></div>
  <input class="vz-range" type="range" min="0" value="0" aria-label="Step">
+ <p class="vz-say" aria-live="polite"></p>
  <div class="vz-grid"><div class="vz-code"></div><div class="vz-side"><p class="vz-h">Variables</p><div class="vz-vars"></div><p class="vz-h">Output so far</p><pre class="vz-out"></pre>${d.err?`<p class="vz-err">${esc(d.err)}</p>`:""}</div></div>`;
  vizRender(ed);}
 
@@ -940,7 +944,7 @@ function renderProblem(p){const st=pState(p.id);const code=st.code!=null?st.code
  <p class="why">${fmt(p.story)}</p>
  <h4>Examples</h4>${p.examples.map(([a,b])=>`<pre class="exp">${esc(a)}\n# returns ${esc(b)}</pre>`).join('<div style="height:8px"></div>')}
  <h4>Constraints</h4><ul>${p.constraints.map(c=>`<li>${fmt(c)}</li>`).join("")}</ul>
- <div class="ed" data-ed="pr-${p.id}" data-prac="${p.id}"><div class="edbar"><span class="fn">solution.py</span><span class="sp"></span><button data-act="prreset">Reset</button><button data-act="viz">Visualize</button><button class="run" data-act="run">Run &#9656;</button></div>
+ <div class="ed" data-ed="pr-${p.id}" data-prac="${p.id}"><div class="edbar"><span class="fn">solution.py</span><span class="sp"></span><button data-act="prreset">Reset</button><button data-act="viz">Visualize</button><button class="xpb" data-act="explain" title="Run the code and hear it explained line by line">&#128266; Explain</button><button class="run" data-act="run">Run &#9656;</button></div>
  <textarea class="src" rows="${Math.min(22,Math.max(8,code.split("\n").length+3))}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Python code">${esc(code)}</textarea><details class="in"><summary>Input for input() - one value per line</summary><textarea class="stdin" rows="2" spellcheck="false" aria-label="Program input"></textarea></details><pre class="out" hidden></pre></div>
  <div class="acts"><button class="pri" data-act="prsubmit">Submit - run hidden tests</button><button data-act="prhint">${nh?"Next hint":"Hint"}</button><button data-act="prtutor">Ask the tutor</button></div>
  <div id="prtests"></div><div id="prhints">${p.hints.slice(0,nh).map((h,i)=>`<div class="box"><b>Hint ${i+1} of ${p.hints.length}</b> ${fmt(h)}</div>`).join("")}</div><div class="box" id="prtut" hidden></div>
@@ -998,7 +1002,9 @@ Object.assign(acts,{
  vzfirst(b){const ed=b.closest(".ed"),V=VIZ[ed.dataset.ed];vizStop(ed);V.i=0;vizRender(ed);},
  vzlast(b){const ed=b.closest(".ed"),V=VIZ[ed.dataset.ed];vizStop(ed);V.i=V.steps.length-1;vizRender(ed);},
  vzplay(b){const ed=b.closest(".ed"),V=VIZ[ed.dataset.ed];if(V.t){vizStop(ed);return;}if(V.i>=V.steps.length-1)V.i=0;b.textContent="Pause";
-  V.t=setInterval(()=>{if(!ed.isConnected){clearInterval(V.t);return;}if(V.i>=V.steps.length-1){vizStop(ed);return;}V.i++;vizRender(ed);},Math.round(700/(+$(".vz-speed",ed).value||1)));},
+  const wait=()=>Math.round((window.FDEV&&FDEV.on?200:700)/(+$(".vz-speed",ed).value||1));
+  const tick=()=>{if(!V.t)return;if(!ed.isConnected){V.t=null;return;}if(V.i>=V.steps.length-1){vizStop(ed);return;}V.i++;vizRender(ed);Promise.resolve(V.say).then(()=>{if(V.t)V.t=setTimeout(tick,wait());});};
+  V.t=setTimeout(tick,wait());},
  sqlgo(b){P.sqlCur=+b.dataset.i;save();SQLI=+b.dataset.i;$$(".sq-item").forEach((x,i)=>x.classList.toggle("on",i===SQLI));drawSQL();if(innerWidth<900)$("#sqm").scrollIntoView({block:"start"});},
  sqlnext(){acts.sqlgo({dataset:{i:SQLI+1}});},sqlprev(){acts.sqlgo({dataset:{i:SQLI-1}});},
  sqlreset(){$(".sq-src").value="SELECT ";P.sqlCode[SQLI]="SELECT ";save();$("#sqres").innerHTML="";},
@@ -1121,7 +1127,7 @@ Object.assign(acts,{
 });
 
 /* ---------- Concept Explorer ---------- */
-const fxBox=id=>window.FDEX&&FDEX.get(id)?`<section class="sec fx-sec"><div class="fx-head"><div><p class="kick" style="margin:0">Watch it work</p><h2 style="margin:2px 0 0">${esc(FDEX.get(id).t)}</h2></div><a class="btn" href="#ex-${key(id)}">Open in Explorer &rarr;</a></div><p class="lead" style="margin:6px 0 12px">Press Play to see this concept run, message by message. Click any message to inspect it. Turn on Exam mode to guess each next step.</p><div class="fx-slot" data-flow="${id}"></div></section>`:"";
+const fxBox=id=>window.FDEX&&FDEX.get(id)?`<section class="sec fx-sec"><div class="fx-head"><div><p class="kick" style="margin:0">Watch it work</p><h2 style="margin:2px 0 0">${esc(FDEX.get(id).t)}</h2></div><a class="btn" href="#ex-${key(id)}">Open in Explorer &rarr;</a></div><p class="lead" style="margin:6px 0 12px">Press Play to see this concept run, message by message. Click any message to inspect it. Turn on Exam mode to guess each next step.</p><div class="fx-slot" data-flow="${id}"></div>${(()=>{const u=FDEX.list.filter(x=>x.rel&&x.rel.includes(id));return u.length?`<div class="ex-rel"><span>Used in business cases:</span>${u.map(x=>`<a class="ex-chip biz" href="#ex-${key(x.id)}"><span class="ex-id">${x.id}</span>${esc(x.t)}</a>`).join("")}</div>`:"";})()}</section>`:"";
 function fxProgress(id,score,total){P.fx=P.fx||{};const o=P.fx[id]=P.fx[id]||{};
  if(score===undefined){if(!o.w){o.w=1;addXP(5,"Concept watched");save();}return;}
  const best=o.ex?+o.ex.split("/")[0]:-1;if(score>best){o.ex=score+"/"+total;if(score===total)addXP(10,"Perfect exam");save();}}
@@ -1129,21 +1135,28 @@ function mountFx(root){if(!window.FDEX)return;root.querySelectorAll(".fx-slot:no
  FDEX.mount(s,FDEX.get(id),{onDone:()=>fxProgress(id),onExam:(a,b)=>{fxProgress(id,a,b);toast(`Exam: ${a}/${b}`+(a===b?" - perfect!":""));}});});}
 new MutationObserver(()=>mountFx(document.getElementById("main"))).observe(document.getElementById("main"),{childList:true,subtree:true});
 let EXQ="";
+const isBiz=f=>/^B\d+$/.test(f.id);
+const exGroup=f=>isBiz(f)?"Business case"+(f.c?" · "+f.c:""):"Module "+f.id.split(".")[0]+" · "+COURSE[+f.id.split(".")[0]-1].t;
 function exList(){const q=EXQ.trim().toLowerCase(),fx=P.fx||{};let h="";
+ const biz=FDEX.list.filter(f=>isBiz(f)&&(!q||(f.t+" "+f.c+" business case "+f.id).toLowerCase().includes(q)));
+ if(biz.length)h+=`<p class="ex-mod ex-bizh">Business cases</p>`+biz.map(f=>{const o=fx[f.id]||{};return `<a class="ex-item" href="#ex-${key(f.id)}" data-id="${f.id}"><span class="ex-id">${f.id}</span><span class="ex-t">${esc(f.t)}</span>${o.ex?`<span class="pill acc">${o.ex}</span>`:o.w?`<span class="ex-tick" aria-label="Watched">${TICK}</span>`:""}</a>`;}).join("");
  COURSE.forEach((m,mi)=>{const items=FDEX.list.filter(f=>+f.id.split(".")[0]===mi+1&&(!q||(f.t+" "+m.t+" "+f.id).toLowerCase().includes(q)));if(!items.length)return;
   h+=`<p class="ex-mod">Module ${mi+1} &middot; ${esc(m.t)}</p>`+items.map(f=>{const o=fx[f.id]||{};return `<a class="ex-item" href="#ex-${key(f.id)}" data-id="${f.id}"><span class="ex-id">${f.id}</span><span class="ex-t">${esc(f.t)}</span>${o.ex?`<span class="pill acc">${o.ex}</span>`:o.w?`<span class="ex-tick" aria-label="Watched">${TICK}</span>`:""}</a>`;}).join("");});
  return h||'<p class="lead">No concept matches. Try another word.</p>';}
-function renderExplorer(id){const all=FDEX.list,f=FDEX.get(id)||all[0],i=all.indexOf(f),fx=P.fx||{},watched=all.filter(x=>(fx[x.id]||{}).w).length,les=LESSONS.find(x=>x.id===f.id);
- $("#main").innerHTML=`<section class="band ex-hero"><div class="wrap"><p class="kick">Concept Explorer</p><h1>Watch every concept work</h1><p class="lead">${all.length} animated concepts - one for every lesson. Messages fly between the parts of the system; the log and inspector show exactly what each one carries. <b>${watched}</b> watched so far.</p></div></section>
+function renderExplorer(id){const all=[...FDEX.list.filter(isBiz),...FDEX.list.filter(x=>!isBiz(x))],f=FDEX.get(id)||all[0],i=all.indexOf(f),fx=P.fx||{},watched=all.filter(x=>(fx[x.id]||{}).w).length,les=LESSONS.find(x=>x.id===f.id);
+ const nBiz=all.filter(isBiz).length,used=FDEX.list.filter(x=>isBiz(x)&&x.rel.includes(f.id));
+ $("#main").innerHTML=`<section class="band ex-hero"><div class="wrap"><p class="kick">Concept Explorer</p><h1>Watch every concept work</h1><p class="lead">${all.length-nBiz} animated concepts - one for every lesson - plus ${nBiz} real business cases with their business rules. Messages fly between the parts of the system; the log and inspector show exactly what each one carries. <b>${watched}</b> watched so far.</p></div></section>
  <section class="band" style="padding-top:18px"><div class="wrap ex-grid"><div class="ex-side"><input class="ex-q" type="search" placeholder="Search concepts (Ctrl+K)" value="${esc(EXQ)}" aria-label="Search concepts"><nav class="ex-list">${exList()}</nav></div>
- <div class="ex-main"><p class="crumb" style="margin:0">Module ${f.id.split(".")[0]} &middot; ${esc(COURSE[+f.id.split(".")[0]-1].t)}</p><h2 style="margin:4px 0 12px">${f.id} &middot; ${esc(f.t)}</h2><div class="fx-slot" data-flow="${f.id}"></div>
+ <div class="ex-main"><p class="crumb" style="margin:0">${esc(exGroup(f))}</p><h2 style="margin:4px 0 12px">${f.id} &middot; ${esc(f.t)}</h2><div class="fx-slot" data-flow="${f.id}"></div>
+ ${f.rel.length?`<div class="ex-rel"><span>Lessons behind this case:</span>${f.rel.map(r=>{const l=LESSONS.find(x=>x.id===r);return l?`<a class="ex-chip" href="#l-${key(r)}"><span class="ex-id">${r}</span>${esc(l.t)}</a>`:"";}).join("")}</div>`:""}
+ ${used.length?`<div class="ex-rel"><span>See it in a business case:</span>${used.map(x=>`<a class="ex-chip biz" href="#ex-${key(x.id)}"><span class="ex-id">${x.id}</span>${esc(x.t)}</a>`).join("")}</div>`:""}
  <div class="acts" style="margin-top:14px">${i>0?`<a class="btn" href="#ex-${key(all[i-1].id)}">&larr; ${esc(all[i-1].t)}</a>`:""}${les?`<a class="btn" href="#l-${key(les.id)}">Open Lesson ${les.id}</a>`:""}${i<all.length-1?`<a class="btn pri" href="#ex-${key(all[i+1].id)}">${esc(all[i+1].t)} &rarr;</a>`:""}</div></div></div></section>`;
  const q=$(".ex-q");q.oninput=()=>{EXQ=q.value;$(".ex-list").innerHTML=exList();};
  const on=$(`.ex-item[data-id="${f.id}"]`);if(on){on.classList.add("on");const L=$(".ex-list");L.scrollTop=on.offsetTop-L.offsetTop-80;}}
 function openPalette(){if($(".kp"))return;const d=document.createElement("div");d.className="kp";d.setAttribute("role","dialog");d.setAttribute("aria-label","Search concepts");
  d.innerHTML=`<div class="kp-in"><input type="search" placeholder="Search ${FDEX.list.length} animated concepts..." aria-label="Search"><div class="kp-list"></div><p class="kp-tip">Enter to open &middot; Esc to close</p></div>`;document.body.appendChild(d);
  const inp=d.querySelector("input"),lst=d.querySelector(".kp-list");let sel=0,res=[];
- const draw=()=>{const q=inp.value.trim().toLowerCase();res=FDEX.list.filter(f=>!q||(f.t+" "+f.id+" "+COURSE[+f.id.split(".")[0]-1].t).toLowerCase().includes(q)).slice(0,9);sel=Math.min(sel,Math.max(0,res.length-1));
+ const draw=()=>{const q=inp.value.trim().toLowerCase();res=FDEX.list.filter(f=>!q||(f.t+" "+f.id+" "+exGroup(f)).toLowerCase().includes(q)).slice(0,9);sel=Math.min(sel,Math.max(0,res.length-1));
   lst.innerHTML=res.map((f,k)=>`<a href="#ex-${key(f.id)}" class="${k===sel?"on":""}"><span class="ex-id">${f.id}</span>${esc(f.t)}</a>`).join("")||'<p class="kp-tip">Nothing found</p>';};
  const close=()=>d.remove();inp.oninput=()=>{sel=0;draw();};d.onclick=e=>{if(e.target===d||e.target.closest("a"))close();};
  inp.onkeydown=e=>{if(e.key==="Escape")close();else if(e.key==="ArrowDown"){e.preventDefault();sel=Math.min(res.length-1,sel+1);draw();}else if(e.key==="ArrowUp"){e.preventDefault();sel=Math.max(0,sel-1);draw();}else if(e.key==="Enter"&&res[sel]){location.hash="#ex-"+key(res[sel].id);close();}};
@@ -1195,7 +1208,7 @@ function renderGoals(){P.goals=P.goals||[];let ch=false;P.goals.forEach(g=>{if(g
  const G=P.goals,tot=G.length,done=G.filter(g=>g.status==="done").length,doing=G.filter(g=>g.status==="doing").length,avg=tot?Math.round(G.reduce((a,g)=>a+gPct(g),0)/tot):0;
  const list=GF==="all"?G:G.filter(g=>g.area===GF),wk=gWeek(),wkTot=G.reduce((a,g)=>a+g.wk.length,0),wkDone=G.reduce((a,g)=>a+(((g.wkd||{})[wk]||[]).length),0);
  const used=GAREAS.filter(([k])=>G.some(g=>g.area===k));
- $("#main").innerHTML=`<div class="gp"><section class="band gp-hero"><div class="wrap gp-top"><div><p class="kick">Goal Planner</p><h1>Plan it. Track it. Achieve it.</h1><p class="lead">Set goals for each area of life, break them into monthly milestones and weekly actions, and tick them off. Career milestones tick themselves as you finish course lessons.</p></div>${gRing(avg,140)}</div>
+ $("#main").innerHTML=`<div class="gp"><section class="band gp-hero"><div class="wrap gp-top"><div><p class="kick">Goal Planner</p><h1>Plan it. Track it. Achieve it.</h1><p class="lead">Set goals for each area of life, break them into monthly milestones and weekly actions, and tick them off. Career milestones tick themselves as you finish course lessons.</p>${window.FDEV&&FDEV.ok?`<div class="acts"><button class="pri" data-act="coach">&#128266; Hear today's plan</button></div><p class="gp-coach" id="coachsay" hidden></p>`:""}</div>${gRing(avg,140)}</div>
   <div class="wrap gp-stats"><div><b>${tot}</b><span>Goals</span></div><div><b>${GSTAT[0][2]} ${tot-done-doing}</b><span>Not started</span></div><div><b>${GSTAT[1][2]} ${doing}</b><span>In progress</span></div><div><b>${GSTAT[2][2]} ${done}</b><span>Achieved</span></div><div><b>${wkDone}/${wkTot}</b><span>This week's actions</span></div></div></section>
  <section class="band" style="padding-top:20px"><div class="wrap">
   ${tot?`<div class="gp-areas"><button class="${GF==="all"?"on":""}" data-gact="filter" data-a="all">All <small>${tot}</small></button>${used.map(([k,n,e])=>{const c=G.filter(g=>g.area===k),a=c.filter(g=>g.status==="done").length;return `<button class="${GF===k?"on":""}" data-gact="filter" data-a="${k}">${e} ${n} <small>${a}/${c.length} achieved</small></button>`;}).join("")}</div>
@@ -1319,6 +1332,60 @@ Object.assign(acts,{
   const csv=rows.map(r=>r.map(x=>{x=String(x);return /^[=+\-@]/.test(x)?"'"+x:x;}).map(x=>/[",\n]/.test(x)?`"${x.replace(/"/g,'""')}"`:x).join(",")).join("\n");
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=`${ORG.name.replace(/[^\w ]+/g,"").trim()||"team"} progress.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}});
 async function orgAfterLogin(){if(!orgOn()||!USER)return;ORG=null;await loadOrg(true);const pj=PENDINGJOIN();if(pj&&ORG&&ORG.none&&location.hash!=="#team")location.hash="team";else if(location.hash==="#team"||location.hash.startsWith("#join-"))renderTeam();}
+
+/* ---------- voice: explain code, listen to sections, daily plan ---------- */
+const XPL={};
+async function explainCode(ed){const id=ed.dataset.ed;if(XPL[id])XPL[id].stop();const {code,stdin}=edVals(ed);let box=$(".xpl",ed);
+ if(!box){box=document.createElement("div");box.className="xpl";ed.append(box);}
+ if(!window.FDE3D){box.innerHTML='<p class="vz-load">The explainer did not load. Refresh the page and try again.</p>';return;}
+ box.innerHTML='<p class="vz-load">Running your code so I can explain it&hellip;</p>';markDay();
+ const out=await runPy(code,stdin,TRACER);const d=lastMarker(out,"__VIZ__");
+ if(!d||!d.steps.length){box.innerHTML=`<p class="vz-load">${esc(d&&d.err||out||"Nothing to explain yet - add some code first.")}</p>`;return;}
+ const info=FDE3D.analyse(code,d.steps),lines=code.split("\n"),seen={},items=[];let skipped=0;
+ const real=lines.filter(x=>x.trim()&&!x.trim().startsWith("#")).length;
+ items.push({l:0,t:`This program has ${real} line${real===1?"":"s"} of code. Python runs it from top to bottom, one line at a time. Let's follow it.`});
+ d.steps.forEach((s,i)=>{const k=s.l+"|"+s.e+"|"+s.f;seen[k]=(seen[k]||0)+1;if(seen[k]>2||items.length>45){skipped++;return;}items.push({l:s.l,ret:s.e==="return",t:FDE3D.narrate(i,d.steps,info,d.out)});});
+ if(skipped)items.push({l:0,t:`After that, the same lines repeat ${skipped} more time${skipped===1?"":"s"} in the same way, so I'll skip ahead.`});
+ items.push({l:0,t:d.err?`Then an error stops the program: ${esc(d.err)}`:d.out.trim()?`Finished! The program printed: <code>${esc(d.out.trim().slice(0,300))}</code>`:"Finished! This program didn't print anything - add a print() to see a result."});
+ let k=-1,paused=false,alive=true,tm=null;
+ box.innerHTML=`<div class="vz-bar"><b>&#128266; Explaining your code</b><span class="sp"></span><span class="xpl-pos"></span><button data-xp="close" aria-label="Close explainer">Close</button></div>
+  <div class="xpl-grid"><div class="vz-code xpl-code"></div><div><p class="xpl-say" aria-live="polite"></p><div class="vz-ctl"><button data-xp="prev">&lsaquo; Back</button><button class="run" data-xp="pause">Pause</button><button data-xp="next">Next &rsaquo;</button></div>
+  ${FDEV&&FDEV.ok?"":`<p class="vc-note">Your browser can't speak, so the explanation plays as text.</p>`}</div></div>`;
+ const draw=()=>{const it=items[k];$(".xpl-pos",box).textContent=`${k+1} / ${items.length}`;
+  $(".xpl-code",box).innerHTML=lines.map((t,j)=>`<div class="vz-ln ${j+1===it.l?"cur":""}"><span class="vz-no">${j+1}</span><code>${hl(t)||" "}</code></div>`).join("");
+  const cl=$(".xpl-code .cur",box);if(cl){const c=$(".xpl-code",box);c.scrollTop=Math.max(0,cl.offsetTop-c.clientHeight/2);}
+  $(".xpl-say",box).innerHTML=(it.l?`<span class="th-line">${it.ret?"Return":"Line "+it.l}</span> `:"")+it.t;};
+ const go=j=>{if(!alive)return;clearTimeout(tm);if(j>=items.length){$('[data-xp="pause"]',box).textContent="Replay";paused=true;return;}k=Math.max(0,j);draw();
+  const it=items[k],say=(it.l&&!it.ret?`Line ${it.l}. `:"")+it.t;
+  const p=FDEV&&FDEV.ok?FDEV.speak(say,{force:true}):new Promise(r=>setTimeout(()=>r(true),1200+FDEV.plain(say).split(" ").length*330));
+  p.then(fin=>{if(alive&&!paused&&fin!==false)tm=setTimeout(()=>go(k+1),300);});};
+ const ctl=XPL[id]={stop(){alive=false;clearTimeout(tm);if(window.FDEV)FDEV.stop();delete XPL[id];}};
+ box.onclick=e=>{const b=e.target.closest("[data-xp]");if(!b)return;const a=b.dataset.xp;
+  if(a==="close"){ctl.stop();box.remove();return;}
+  if(a==="pause"){if(b.textContent==="Replay"){paused=false;b.textContent="Pause";go(0);return;}paused=!paused;b.textContent=paused?"Resume":"Pause";if(paused){clearTimeout(tm);FDEV.stop();}else go(k);return;}
+  paused=false;$('[data-xp="pause"]',box).textContent="Pause";if(window.FDEV)FDEV.stop();go(a==="next"?k+1:k-1);};
+ addXP(5,"Code explained");go(0);}
+const SAYSKIP=".ed,pre,button,select,input,textarea,svg,.dk,.viz,.xpl,.fx,.say,.stp-art,script,style,[aria-hidden=true]";
+function sectionText(sec){const c=sec.cloneNode(true);c.querySelectorAll(SAYSKIP).forEach(x=>x.remove());return FDEV.plain(c.innerHTML);}
+function addListen(root){if(!window.FDEV||!FDEV.ok)return;root.querySelectorAll(".sec:not(.fx-sec)>h2,.sec:not(.fx-sec)>.sh>h2").forEach(h=>{if(h.querySelector(".say"))return;const b=document.createElement("button");b.className="say";b.type="button";b.dataset.act="saysec";b.setAttribute("aria-label","Listen to this section");b.innerHTML="&#128266; Listen";h.appendChild(b);});}
+new MutationObserver(()=>addListen(document.getElementById("main"))).observe(document.getElementById("main"),{childList:true,subtree:true});
+function coachText(){const hr=new Date().getHours(),g=hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
+ const n=((typeof USER!=="undefined"&&USER&&nameOf(USER))||P.name||"").split(/[\s@]/)[0];const s=streak(),nx=nextLesson(),G=(P.goals||[]),wk=gWeek();
+ let t=`${g}${n?", "+n:""}! `+(s?`You're on a ${s} day learning streak. Keep it alive today. `:`Let's start a learning streak today. Even one lesson counts. `);
+ if(nx)t+=`Your next lesson is ${nx.id}: ${nx.t}. `;
+ const open=G.filter(x=>x.status!=="done");
+ open.forEach(x=>{const done=(x.wkd||{})[wk]||[],left=x.wk.filter((w,i)=>!done.includes(i)),m=x.ms.find(y=>!y.done);
+  t+=`Goal: ${x.title}. You're ${gPct(x)} percent there. `+(m?`Next milestone: ${m.t}. `:"")+(x.wk.length?(left.length?`Still to do this week: ${left.slice(0,3).join("; ")}. `:`Every action this week is done. Great work! `):"");});
+ if(!G.length)t+="You have no goals yet. Pick a ready-made plan on the Goals page. ";else if(!open.length)t+="All your goals are achieved. Time to set a new one! ";
+ return t+"Small steps every day. Let's go!";}
+Object.assign(acts,{
+ explain(b){explainCode(b.closest(".ed"));},
+ saysec(b){if(b.classList.contains("on")){FDEV.stop();return;}$$(".say.on").forEach(x=>{x.classList.remove("on");x.innerHTML="&#128266; Listen";});
+  const sec=b.closest(".sec");b.classList.add("on");b.innerHTML="&#9632; Stop";FDEV.speak(sectionText(sec),{force:true}).then(()=>{b.classList.remove("on");b.innerHTML="&#128266; Listen";});},
+ coach(b){if(b.classList.contains("on")){FDEV.stop();return;}b.classList.add("on");const old=b.innerHTML;b.innerHTML="&#9632; Stop";const t=coachText();
+  const box=$("#coachsay");if(box){box.hidden=false;box.textContent=t;}FDEV.speak(t,{force:true}).then(()=>{b.classList.remove("on");b.innerHTML=old;});}});
+window.addEventListener("hashchange",()=>{if(window.FDEV)FDEV.stop();Object.values(XPL).forEach(x=>x.stop());});
+if(window.FDEV&&FDEV.ok){const tr=$(".tright");if(tr)tr.insertBefore(FDEV.control(),$("#acct"));}
 
 /* ---------- start ---------- */
 renderAccount();if(SBMODE)initSB();else if(APIMODE)initAPI();

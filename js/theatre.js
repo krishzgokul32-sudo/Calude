@@ -162,12 +162,14 @@ async function mount(box,data){box.innerHTML=playerHTML();box.classList.add("th"
  if(!hasWebGL()){stageEl.innerHTML=`<p class="th-load">3D needs WebGL, which this browser has switched off. Use the Visualize panel instead.</p>`;return null;}
  try{await loadThree();}catch(e){stageEl.innerHTML=`<p class="th-load">${esc(e.message)} Check your connection and try again.</p>`;return null;}
  if(!data.steps||!data.steps.length){stageEl.innerHTML=`<p class="th-load">${esc(data.err||"Nothing to show - add some code first.")}</p>`;return null;}
- stageEl.innerHTML="";let timer=null;const $=s=>box.querySelector(s);
- const stage=Stage(stageEl,data,(i,html,s)=>{$(".th-text").innerHTML=html;$(".th-line").textContent=s.e==="return"?`${s.f}() returns`:`Line ${s.l}`;$(".th-pos").textContent=`Step ${i+1} of ${data.steps.length}`;const r=$(".th-range");r.max=data.steps.length-1;r.value=i;});
+ stageEl.innerHTML="";let timer=null,say=Promise.resolve(true);const $=s=>box.querySelector(s);
+ const stage=Stage(stageEl,data,(i,html,s)=>{$(".th-text").innerHTML=html;say=window.FDEV?FDEV.speak((s.e==="return"?"":"Line "+s.l+". ")+html):Promise.resolve(false);$(".th-line").textContent=s.e==="return"?`${s.f}() returns`:`Line ${s.l}`;$(".th-pos").textContent=`Step ${i+1} of ${data.steps.length}`;const r=$(".th-range");r.max=data.steps.length-1;r.value=i;});
  box._stage=stage;stage.show(data.start||0);
- const stop=()=>{clearInterval(timer);timer=null;$('[data-th="play"]').textContent="Play";};
+ const stop=()=>{clearTimeout(timer);timer=null;$('[data-th="play"]').textContent="Play";if(window.FDEV)FDEV.stop();};
  const play=()=>{if(timer){stop();return;}if(stage.index>=stage.count-1)stage.show(0);$('[data-th="play"]').textContent="Pause";
-  timer=setInterval(()=>{if(!box.isConnected){stop();stage.dispose();return;}if(stage.index>=stage.count-1){stop();return;}stage.show(stage.index+1);},Math.round(1400/(+$('[data-th="speed"]').value||1)));};
+  const wait=()=>Math.round((window.FDEV&&FDEV.on?250:1400)/(+$('[data-th="speed"]').value||1));
+  const tick=()=>{if(!timer)return;if(!box.isConnected){stop();stage.dispose();return;}if(stage.index>=stage.count-1){stop();return;}stage.show(stage.index+1);say.then(()=>{if(timer)timer=setTimeout(tick,wait());});};
+  timer=setTimeout(()=>{},0);say.then(()=>{if(timer)timer=setTimeout(tick,wait());});};
  box.onclick=e=>{const b=e.target.closest("[data-th]");if(!b||b.tagName==="SELECT")return;const k=b.dataset.th;
   if(k==="play")return play();stop();if(k==="next")stage.show(stage.index+1);if(k==="prev")stage.show(stage.index-1);if(k==="first")stage.show(0);if(k==="last")stage.show(stage.count-1);if(k==="view")stage.reset();};
  $(".th-range").oninput=e=>{stop();stage.show(+e.target.value);};
@@ -178,4 +180,4 @@ function openModal(data){const m=document.createElement("div");m.className="th-m
  const box=m.querySelector(".th-box");const close=()=>{if(box._stop)box._stop();if(box._stage)box._stage.dispose();m.remove();document.body.style.overflow="";document.removeEventListener("keydown",onKey);};
  const onKey=e=>{if(e.key==="Escape")close();};document.addEventListener("keydown",onKey);m.querySelector(".th-x").onclick=close;m.addEventListener("click",e=>{if(e.target===m)close();});
  mount(box,data);box.focus();return close;}
-return {mount,openModal,analyse};})();
+return {mount,openModal,analyse,narrate};})();
