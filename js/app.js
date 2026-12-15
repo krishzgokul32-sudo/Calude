@@ -304,6 +304,8 @@ function route(){const h=location.hash||"#home";let m;
  if(AUTHMODE&&CFG.requireLogin&&!AUTHREADY&&priv){cur=null;curL=null;setLayout(true,"");$("#main").innerHTML=WRAP(`<p class="lead">Checking your sign-in&hellip;</p>`,960);header();return;}
  if(AUTHMODE&&CFG.requireLogin&&!USER&&priv){cur=null;curL=null;setLayout(true,"");renderLogin("Sign in or create a free account to open lessons and save your progress.");header();window.scrollTo(0,0);return;}
  if(h==="#login"){cur=null;curL=null;setLayout(true,"");renderLogin();}
+ else if(h==="#team"){cur=null;curL=null;setLayout(true,"team");renderTeam();}
+ else if(/^#join-[A-Za-z0-9]{4,12}$/.test(h)){try{sessionStorage.setItem("fde.join",h.slice(6).toUpperCase());}catch{}location.replace("#team");return;}
  else if(h==="#sql"){cur=null;curL=null;setLayout(true,"sql");renderSQL();}
  else if(h==="#practice"){cur=null;curL=null;setLayout(true,"practice");renderPracticeList();}
  else if((m=/^#pr-([\w-]+)$/.exec(h))&&LABS.PROBLEMS.some(p=>p.id===m[1])){cur=null;curL=null;setLayout(true,"practice");renderProblem(LABS.PROBLEMS.find(p=>p.id===m[1]));}
@@ -688,17 +690,17 @@ async function getAI(){if(hasClaude){const s=await sampleP;return s?{json:(p,t)=
 async function onSession(s){const u=s&&s.user||null;AUTHREADY=true;
  if(u&&USER&&u.id===USER.id){renderAccount();return;}
  USER=u;renderAccount();
- if(u){if(P.uid&&P.uid!==u.id){P={v:1,ts:0,lessons:{},days:[],xp:0};}P.uid=u.id;DB=APIMODE?apiDB():sbDB(u.id);SAMPLE=CFG.mentor?(APIMODE?apiAI:sbAI):null;await syncProgress();if(location.hash==="#login")location.hash="home";else route();}
- else{DB=null;dbLive=false;SAMPLE=null;setSync("Signed out");route();}}
+ if(u){if(P.uid&&P.uid!==u.id){P={v:1,ts:0,lessons:{},days:[],xp:0};}P.uid=u.id;DB=APIMODE?apiDB():sbDB(u.id);SAMPLE=CFG.mentor?(APIMODE?apiAI:sbAI):null;await syncProgress();if(location.hash==="#login")location.hash=PENDINGJOIN()?"team":"home";else route();orgAfterLogin();}
+ else{DB=null;dbLive=false;SAMPLE=null;ORG=null;TEAMOPEN=null;setSync("Signed out");route();}}
 async function initSB(){fetch(CFG.supabaseUrl.replace(/\/$/,"")+"/auth/v1/settings",{headers:{apikey:CFG.supabaseKey}}).then(r=>r.json()).then(s=>{CFG.google=!!(s&&s.external&&s.external.google);if(CFG.google&&$("#authf")&&!$('[data-act="google"]'))renderLogin();}).catch(()=>{});
  try{await loadScript(SBJS);SB=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey);
   SB.auth.onAuthStateChange((ev,s)=>{if(ev==="PASSWORD_RECOVERY"){RECOVERY=true;location.hash="login";renderLogin();return;}if(ev==="SIGNED_IN"||ev==="SIGNED_OUT"||ev==="INITIAL_SESSION")setTimeout(()=>onSession(s),0);});
  }catch{AUTHREADY=true;setSync("Login unavailable");route();}}
 const nameOf=u=>(u&&(u.user_metadata&&(u.user_metadata.name||u.user_metadata.full_name)||u.email||"")).trim();
 function renderAccount(){const a=$("#acct");if(!a)return;if(!AUTHMODE){a.innerHTML="";return;}
- a.innerHTML=USER?`<span class="avatar" title="${esc(nameOf(USER))}">${esc((nameOf(USER)[0]||"?").toUpperCase())}</span><button class="sm" data-act="signout">Sign out</button>`:`<a class="btn sm" href="#login" title="Optional - sync progress across devices">Sign in to sync</a>`;}
+ setTimeout(orgChip,0);a.innerHTML=USER?`<span class="avatar" title="${esc(nameOf(USER))}">${esc((nameOf(USER)[0]||"?").toUpperCase())}</span><button class="sm" data-act="signout">Sign out</button>`:`<a class="btn sm" href="#login" title="Optional - sync progress across devices">Sign in to sync</a>`;}
 function renderLogin(msg){const art=`<div class="stp-art" style="max-width:260px">${ART.unlock}</div>`;
- $("#main").innerHTML=`<section class="band mhero authband"><div class="wrap authwrap"><div><p class="kick">FDE Path Academy</p><h1>${RECOVERY?"Set a new password":AUTHMODE?"Sign in to keep learning":"Login isn't switched on yet"}</h1><p class="lead">Signing in is optional. Without it, everything works and your progress is saved in this browser. Sign in only if you want your progress on your laptop and your phone, and to use the AI tutor.</p><div class="acts"><a class="btn" href="#home">Continue without signing in &rarr;</a></div>${art}</div>
+ $("#main").innerHTML=`<section class="band mhero authband"><div class="wrap authwrap"><div><p class="kick">FDE Path Academy</p><h1>${RECOVERY?"Set a new password":AUTHMODE?"Sign in to keep learning":"Login isn't switched on yet"}</h1><p class="lead">Signing in is optional. Without it, everything works and your progress is saved in this browser. Sign in only if you want your progress on your laptop and your phone, to use the AI tutor, or to <b>join your team</b> - after signing in, open <a href="#team">Team</a> and enter your invite code.</p><div class="acts"><a class="btn" href="#home">Continue without signing in &rarr;</a></div>${art}</div>
  ${RECOVERY?`<form class="authc" id="recf"><label class="fld">New password<input name="password" type="password" required minlength="8" autocomplete="new-password"></label><button class="pri" type="submit">Save new password</button><p class="authmsg" aria-live="polite">${esc(msg||"")}</p></form>`
  :AUTHMODE?`<form class="authc" id="authf" data-m="in"><div class="seg" style="margin:0 0 6px"><button type="button" class="on" data-act="authmode" data-m="in">Sign in</button><button type="button" data-act="authmode" data-m="up">Create account</button></div>
   <label class="fld" data-name hidden>Your name<input name="name" autocomplete="name"></label>
@@ -1219,6 +1221,104 @@ document.addEventListener("change",e=>{const b=e.target.closest("[data-gact]");i
  if(a==="ms"){g.ms[+b.dataset.i].done=b.checked;if(b.checked)addXP(5,"Milestone");const before=g.status;gSync(g);if(g.status==="done"&&before!=="done")addXP(50,"Goal achieved");if(!b.checked&&g.status==="done")g.status="doing";}
  if(a==="wk"){const wk=gWeek();g.wkd=g.wkd||{};const s=new Set(g.wkd[wk]||[]);b.checked?s.add(+b.dataset.i):s.delete(+b.dataset.i);g.wkd[wk]=[...s];if(b.checked&&s.size===g.wk.length)addXP(10,"Full week");}
  save();renderGoals();});
+
+/* ---------- Organizations: admin + member ---------- */
+let ORG=null,ORGBUSY=false,TEAMQ="",TEAMOPEN=null;
+const orgOn=()=>SBMODE&&!!SB;
+const pdone=p=>p&&p.lessons?Object.values(p.lessons).filter(x=>x&&x.done).length:0;
+const pdoneId=(p,id)=>!!(p&&p.lessons&&p.lessons[key(id)]&&p.lessons[key(id)].done);
+function pstreak(p){if(!p||!Array.isArray(p.days))return 0;const s=new Set(p.days),d=new Date();if(!s.has(dstr(d)))d.setDate(d.getDate()-1);let n=0;while(s.has(dstr(d))){n++;d.setDate(d.getDate()-1);}return n;}
+const ago=t=>{if(!t)return "never";const m=(Date.now()-new Date(t))/6e4;return m<2?"just now":m<60?Math.round(m)+" min ago":m<1440?Math.round(m/60)+" h ago":Math.round(m/1440)+" days ago";};
+async function loadOrg(force){if(!orgOn()||!USER){ORG=null;return null;}if(ORG&&!force)return ORG;
+ const {data:info,error}=await SB.rpc("my_org_info");if(error){ORG={err:error.message};return ORG;}
+ const o=info&&info[0];if(!o){ORG={none:true};return ORG;}
+ const {data:as}=await SB.from("assignments").select("id,lesson_id,due,note,created_at").order("due",{ascending:true,nullsFirst:false});
+ ORG={...o,assigns:as||[],team:null};if(o.role==="admin"){const {data:t,error:e2}=await SB.rpc("org_dashboard");ORG.team=e2?[]:t||[];}
+ orgChip();return ORG;}
+function orgChip(){const a=$("#acct");if(!a||!USER)return;const c=a.querySelector(".orgchip");const html=ORG&&ORG.name?`<a class="chip orgchip" href="#team" title="Your organization">${ORG.role==="admin"?"Admin":"Member"} &middot; ${esc(ORG.name)}</a>`:"";if(c)c.outerHTML=html||"";else if(html)a.insertAdjacentHTML("afterbegin",html);}
+async function orgFn(body){const {data:{session}}=await SB.auth.getSession();if(!session)throw new Error("Please sign in again");
+ const r=await fetch(CFG.supabaseUrl.replace(/\/$/,"")+"/functions/v1/org-admin",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token,apikey:CFG.supabaseKey},body:JSON.stringify(body)});
+ const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Something went wrong");return d;}
+const rpcErr=e=>(e&&e.message||"Something went wrong").replace(/^.*?exception:\s*/i,"");
+async function rpc(name,args){const {data,error}=await SB.rpc(name,args||{});if(error)throw new Error(rpcErr(error));return data;}
+const genPw=()=>{const c="abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";let s="";const a=new Uint32Array(10);crypto.getRandomValues(a);a.forEach(x=>s+=c[x%c.length]);return s;};
+const lessonT=id=>{const l=LESSONS.find(x=>x.id===id);return l?l.t:id;};
+function teamShell(inner){return `<div class="tm">${inner}</div>`;}
+function renderTeam(msg){
+ if(hasClaude){$("#main").innerHTML=WRAP(`<p class="kick">Teams</p><h1>Organizations live on the website</h1><p class="lead">Admin and member accounts use the website's login. Open the website to create or join an organization.</p><div class="acts"><a class="btn pri" href="https://ghost028-fde-path-academy.static.hf.space/#team" target="_blank" rel="noopener">Open the website</a></div>`,760);return;}
+ if(!SBMODE){$("#main").innerHTML=WRAP(`<p class="kick">Teams</p><h1>Login isn't switched on</h1><p class="lead">Add your Supabase details to js/config.js to use organizations.</p>`,760);return;}
+ if(!AUTHREADY){$("#main").innerHTML=WRAP(`<p class="lead">Loading your account&hellip;</p>`,760);return;}
+ if(!USER){$("#main").innerHTML=teamShell(`<section class="band tm-hero"><div class="wrap"><p class="kick">Teams</p><h1>Learn together as an organization</h1><p class="lead">An <b>admin</b> creates the organization, adds people and assigns lessons. <b>Members</b> join with an invite code and learn. The admin sees everyone's progress in one dashboard.</p><div class="acts"><a class="btn pri" href="#login">Sign in or create an account</a></div>${PENDINGJOIN()?`<p class="tm-note">Invite code <b>${esc(PENDINGJOIN())}</b> is saved - sign in and you'll join automatically.</p>`:""}</div></section>`);return;}
+ if(!ORG){$("#main").innerHTML=WRAP(`<p class="lead">Loading your organization&hellip;</p>`,760);loadOrg().then(()=>{if(location.hash==="#team")renderTeam(msg);});return;}
+ if(ORG.err){$("#main").innerHTML=WRAP(`<h1>Couldn't load your organization</h1><p class="lead">${esc(ORG.err)}</p><div class="acts"><button class="pri" data-act="orgreload">Try again</button></div>`,760);return;}
+ if(ORG.none)return renderNoOrg(msg);
+ if(ORG.role==="admin")return renderAdmin(msg);
+ renderMember(msg);}
+function PENDINGJOIN(){try{return sessionStorage.getItem("fde.join")||"";}catch{return "";}}
+function renderNoOrg(msg){const pj=PENDINGJOIN(),nm=nameOf(USER).split("@")[0];
+ $("#main").innerHTML=teamShell(`<section class="band tm-hero"><div class="wrap"><p class="kick">Teams</p><h1>Create or join an organization</h1><p class="lead">You're signed in as <b>${esc(USER.email)}</b>. Pick one: start your own organization as its admin, or join one with the invite code your admin gave you.</p>${msg?`<p class="tm-msg">${esc(msg)}</p>`:""}</div></section>
+ <section class="band"><div class="wrap tm-two">
+  <form class="tm-card" id="orgjoin"><h2>Join with a code</h2><p class="lead">For learners. Your admin shares an 8-letter code or an invite link.</p><label class="fld">Invite code<input name="code" required maxlength="12" value="${esc(pj)}" autocomplete="off" style="text-transform:uppercase;letter-spacing:.12em"></label><label class="fld">Your name (shown to your admin)<input name="name" value="${esc(nm)}" maxlength="80"></label><button class="pri" type="submit">Join organization</button></form>
+  <form class="tm-card" id="orgnew"><h2>Create an organization</h2><p class="lead">For team leads and trainers. You become the <b>admin</b>: add members, assign lessons and see progress.</p><label class="fld">Organization name<input name="org" required minlength="2" maxlength="80" placeholder="e.g. Flyjac AI Learning Group"></label><label class="fld">Your name<input name="name" value="${esc(nm)}" maxlength="80"></label><button type="submit">Create as admin</button></form>
+ </div></section>`);}
+function assignStatus(a,p){const done=pdoneId(p,a.lesson_id),late=a.due&&!done&&new Date(a.due+"T23:59:59")<new Date();return done?["done","Done"]:late?["late","Overdue"]:["todo",a.due?"Due "+new Date(a.due).toLocaleDateString(undefined,{day:"numeric",month:"short"}):"No due date"];}
+function renderMember(msg){const A=ORG.assigns,done=A.filter(a=>isDone(a.lesson_id)).length;
+ $("#main").innerHTML=teamShell(`<section class="band tm-hero"><div class="wrap"><p class="kick">Member</p><h1>${esc(ORG.name)}</h1><p class="lead">${ORG.members} people learning together. Your admin can see your lesson progress, XP and streak.</p>${msg?`<p class="tm-msg">${esc(msg)}</p>`:""}
+  <div class="tm-stats"><div><b>${done}/${A.length}</b><span>Assigned lessons done</span></div><div><b>${doneCount()}</b><span>Lessons done overall</span></div><div><b>${streak()}</b><span>Day streak</span></div></div></div></section>
+ <section class="band"><div class="wrap" style="max-width:960px"><h2>Assigned to you</h2>${A.length?`<ul class="tm-as">${A.map(a=>{const [s,t]=assignStatus(a,P);return `<li class="s-${s}"><a href="#l-${key(a.lesson_id)}"><span class="ex-id">${esc(a.lesson_id)}</span><span class="tm-at">${esc(lessonT(a.lesson_id))}${a.note?`<small>${esc(a.note)}</small>`:""}</span><span class="tm-badge ${s}">${t}</span></a></li>`;}).join("")}</ul>`:`<p class="lead">Nothing assigned yet. Your admin will add lessons here.</p>`}
+ <div class="acts" style="margin-top:28px"><button data-act="orgleave">Leave organization</button></div></div></section>`);}
+function memberRow(m,A){const p=m.progress||{},d=pdone(p),ad=A.filter(a=>pdoneId(p,a.lesson_id)).length,open=TEAMOPEN===m.user_id,me=m.user_id===USER.id;
+ const mods=COURSE.map((c,mi)=>{const ls=LESSONS.filter(x=>x.m===mi),n=ls.filter(x=>pdoneId(p,x.id)).length;return `<div class="tm-mod"><span>${mi+1}. ${esc(c.t)}</span><i><b style="width:${Math.round(n/ls.length*100)}%"></b></i><em>${n}/${ls.length}</em></div>`;}).join("");
+ const goals=(p.goals||[]).map(g=>`<li>${esc(g.title)} <small>(${g.status==="done"?"achieved":g.status==="doing"?"in progress":"not started"})</small></li>`).join("");
+ return `<tr class="${open?"open":""}" data-uid="${m.user_id}"><td><button class="tm-name" data-act="teamopen" aria-expanded="${open}"><b>${esc(m.display_name||m.email.split("@")[0])}${me?" (you)":""}</b><small>${esc(m.email)}</small></button></td>
+  <td>${me?`<span class="tm-badge admin">Admin</span>`:`<select data-act="orgrole" aria-label="Role"><option value="member" ${m.role==="member"?"selected":""}>Member</option><option value="admin" ${m.role==="admin"?"selected":""}>Admin</option></select>`}</td>
+  <td><b>${d}</b>/${LESSONS.length}</td><td>${A.length?`${ad}/${A.length}`:"-"}</td><td>${+p.xp||0}</td><td>${pstreak(p)} d</td><td>${ago(m.updated_at)}</td>
+  <td class="tm-act">${me?"":`<button class="sm" data-act="orgpw">Reset password</button><button class="sm" data-act="orgrm">Remove</button>`}</td></tr>
+  ${open?`<tr class="tm-detail"><td colspan="8"><div class="tm-dgrid"><div><h4>Progress by module</h4>${mods}</div><div><h4>Assignments</h4><ul class="tm-as sm">${A.map(a=>{const [s,t]=assignStatus(a,p);return `<li class="s-${s}"><span class="ex-id">${esc(a.lesson_id)}</span><span class="tm-at">${esc(lessonT(a.lesson_id))}</span><span class="tm-badge ${s}">${t}</span></li>`;}).join("")||"<li>No assignments yet</li>"}</ul><h4>Goals</h4><ul class="tm-goals">${goals||"<li>No goals set</li>"}</ul><p class="tm-note">Placement: ${p.placement?esc(p.placement.level||"taken"):"not taken"} &middot; joined ${new Date(m.joined_at).toLocaleDateString()}</p></div></div></td></tr>`:""}`;}
+function renderAdmin(msg){const T=ORG.team||[],A=ORG.assigns,q=TEAMQ.trim().toLowerCase(),rows=T.filter(m=>!q||(m.email+" "+(m.display_name||"")).toLowerCase().includes(q));
+ const active=T.filter(m=>m.updated_at&&Date.now()-new Date(m.updated_at)<7*864e5).length,avg=T.length?Math.round(T.reduce((a,m)=>a+pdone(m.progress),0)/T.length):0;
+ const totA=T.length*A.length,doneA=T.reduce((a,m)=>a+A.filter(x=>pdoneId(m.progress,x.lesson_id)).length,0);
+ const link=location.href.split("#")[0]+"#join-"+ORG.invite_code;
+ $("#main").innerHTML=teamShell(`<section class="band tm-hero"><div class="wrap"><p class="kick">Admin dashboard</p><div class="tm-title"><h1>${esc(ORG.name)}</h1><button class="sm" data-act="orgrename">Rename</button></div>${msg?`<p class="tm-msg">${esc(msg)}</p>`:""}
+  <div class="tm-stats"><div><b>${T.length}</b><span>Members</span></div><div><b>${active}</b><span>Active this week</span></div><div><b>${avg}</b><span>Average lessons done</span></div><div><b>${totA?Math.round(doneA/totA*100):0}%</b><span>Assignments completed</span></div></div>
+  <div class="tm-invite"><div><span class="tm-lbl">Invite code</span><code class="tm-code">${esc(ORG.invite_code)}</code></div><div class="acts"><button class="pri sm" data-act="orgcopy" data-v="${esc(link)}">Copy invite link</button><button class="sm" data-act="orgcopy" data-v="${esc(ORG.invite_code)}">Copy code</button><button class="sm" data-act="orgcode">New code</button></div><p class="tm-note">Anyone with the code can join as a member. Make a new code to stop old invites working.</p></div></div></section>
+ <section class="band"><div class="wrap">
+  <div class="tm-bar"><h2 style="margin:0">Members</h2><input class="ex-q" type="search" placeholder="Search name or email" value="${esc(TEAMQ)}" id="teamq" aria-label="Search members"><button class="sm" data-act="orgcsv">Download CSV</button><button class="sm" data-act="orgreload">Refresh</button></div>
+  <div class="tm-tablew"><table class="tm-table"><thead><tr><th>Name</th><th>Role</th><th>Lessons</th><th>Assigned</th><th>XP</th><th>Streak</th><th>Last active</th><th></th></tr></thead><tbody>${rows.map(m=>memberRow(m,A)).join("")||`<tr><td colspan="8">No one matches.</td></tr>`}</tbody></table></div>
+  <div class="tm-two" style="margin-top:28px">
+   <form class="tm-card" id="orgadd"><h2>Add a member</h2><p class="lead">Creates a ready-to-use account. No email confirmation needed - share the email and password with them.</p>
+    <label class="fld">Name<input name="name" maxlength="80" required></label><label class="fld">Email<input name="email" type="email" required autocomplete="off"></label>
+    <label class="fld">Temporary password<span class="tm-pw"><input name="password" required minlength="8" value="${genPw()}" autocomplete="off"><button type="button" class="sm" data-act="orggen">New</button></span></label>
+    <label class="fld">Role<select name="role"><option value="member">Member (learner)</option><option value="admin">Admin</option></select></label><button class="pri" type="submit">Add member</button><p class="authmsg" id="orgaddmsg" aria-live="polite"></p></form>
+   <form class="tm-card" id="orgassign"><h2>Assign a lesson</h2><p class="lead">Every member sees it on their Team page with the due date.</p>
+    <label class="fld">Lesson<select name="lesson">${COURSE.map((c,mi)=>`<optgroup label="Module ${mi+1}: ${esc(c.t)}">${LESSONS.filter(x=>x.m===mi).map(x=>`<option value="${x.id}" ${A.some(a=>a.lesson_id===x.id)?"disabled":""}>${x.id} ${esc(x.t)}</option>`).join("")}</optgroup>`).join("")}</select></label>
+    <label class="fld">Due date<input type="date" name="due"></label><label class="fld">Note (optional)<input name="note" maxlength="300" placeholder="e.g. Do the debugging exercise too"></label><button class="pri" type="submit">Assign to everyone</button>
+    ${A.length?`<h3 style="margin-top:12px">Assigned (${A.length})</h3><ul class="tm-as sm">${A.map(a=>{const n=T.filter(m=>pdoneId(m.progress,a.lesson_id)).length;return `<li><span class="ex-id">${esc(a.lesson_id)}</span><span class="tm-at">${esc(lessonT(a.lesson_id))}<small>${a.due?"Due "+esc(a.due):"No due date"} &middot; ${n}/${T.length} done</small></span><button class="sm" type="button" data-act="orgunassign" data-id="${a.id}" aria-label="Remove assignment">Remove</button></li>`;}).join("")}</ul>`:""}</form>
+  </div>
+  <div class="acts" style="margin-top:28px"><button data-act="orgleave">Leave organization</button></div></div></section>`);
+ const tq=$("#teamq");tq.oninput=()=>{TEAMQ=tq.value;const pos=tq.selectionStart;renderAdmin();const n=$("#teamq");n.focus();n.setSelectionRange(pos,pos);};}
+async function orgDo(fn,okMsg){if(ORGBUSY)return;ORGBUSY=true;try{await fn();await loadOrg(true);ORGBUSY=false;renderTeam(okMsg);}catch(e){ORGBUSY=false;toast(e.message||"Something went wrong");}}
+document.addEventListener("submit",e=>{const f=e.target;if(!["orgjoin","orgnew","orgadd","orgassign"].includes(f.id))return;e.preventDefault();const v=Object.fromEntries(new FormData(f));const b=f.querySelector("[type=submit]");b.disabled=true;
+ if(f.id==="orgjoin")orgDo(async()=>{await rpc("join_org",{code:v.code,my_name:v.name||""});try{sessionStorage.removeItem("fde.join");}catch{}addXP(10,"Joined a team");},"You joined! Your assigned lessons are below.").finally(()=>b.disabled=false);
+ if(f.id==="orgnew")orgDo(async()=>{await rpc("create_org",{org_name:v.org,my_name:v.name||""});},"Organization created. Share the invite link or add members below.").finally(()=>b.disabled=false);
+ if(f.id==="orgadd"){const m=$("#orgaddmsg");m.textContent="Creating account...";orgFn({action:"create_member",name:v.name,email:v.email,password:v.password,role:v.role}).then(async()=>{const txt=`Account ready for ${v.email}. Password: ${v.password} - share it with them privately.`;await loadOrg(true);renderTeam(txt);}).catch(err=>{m.textContent=err.message;b.disabled=false;});}
+ if(f.id==="orgassign")orgDo(async()=>{const {error}=await SB.from("assignments").insert({org_id:ORG.id,lesson_id:v.lesson,due:v.due||null,note:v.note||null});if(error)throw new Error(/duplicate/i.test(error.message)?"That lesson is already assigned":rpcErr(error));},"Lesson assigned to everyone.").finally(()=>b.disabled=false);});
+document.addEventListener("change",e=>{const s=e.target.closest('[data-act="orgrole"]');if(!s)return;const uid=s.closest("tr").dataset.uid;orgDo(()=>rpc("set_member_role",{member:uid,new_role:s.value}),"Role updated.");});
+Object.assign(acts,{
+ teamopen(b){const uid=b.closest("tr").dataset.uid;TEAMOPEN=TEAMOPEN===uid?null:uid;renderAdmin();},
+ orgreload(){ORG=null;loadOrg(true).then(()=>renderTeam());},
+ orgcopy(b){navigator.clipboard&&navigator.clipboard.writeText(b.dataset.v).then(()=>toast("Copied"),()=>toast(b.dataset.v));},
+ orgcode(){orgDo(()=>rpc("new_invite_code"),"New invite code made. Old links no longer work.");},
+ orggen(b){b.closest("form").password.value=genPw();},
+ orgrename(){const n=prompt("New organization name",ORG.name);if(n&&n.trim().length>=2)orgDo(()=>rpc("rename_org",{new_name:n}),"Renamed.");},
+ orgrm(b){const tr=b.closest("tr"),m=ORG.team.find(x=>x.user_id===tr.dataset.uid);if(b.dataset.sure){orgDo(()=>rpc("remove_member",{member:m.user_id}),`${m.display_name||m.email} was removed.`);}else{b.dataset.sure=1;b.textContent="Tap again to remove";setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent="Remove";}},3000);}},
+ orgpw(b){const m=ORG.team.find(x=>x.user_id===b.closest("tr").dataset.uid),pw=genPw();b.disabled=true;orgFn({action:"reset_password",user_id:m.user_id,password:pw}).then(()=>renderTeam(`New password for ${m.email}: ${pw} - share it privately.`)).catch(e=>{toast(e.message);b.disabled=false;});},
+ orgunassign(b){orgDo(async()=>{const {error}=await SB.from("assignments").delete().eq("id",b.dataset.id);if(error)throw new Error(rpcErr(error));},"Assignment removed.");},
+ orgleave(b){if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Tap again to leave";return;}orgDo(()=>rpc("leave_org"),"You left the organization.");},
+ orgcsv(){const A=ORG.assigns,rows=[["Name","Email","Role","Lessons done","Assigned done","Assigned total","XP","Streak days","Last active","Joined"]].concat(ORG.team.map(m=>{const p=m.progress||{};return [m.display_name||"",m.email,m.role,pdone(p),A.filter(a=>pdoneId(p,a.lesson_id)).length,A.length,+p.xp||0,pstreak(p),m.updated_at||"",m.joined_at];}));
+  const csv=rows.map(r=>r.map(x=>{x=String(x);return /^[=+\-@]/.test(x)?"'"+x:x;}).map(x=>/[",\n]/.test(x)?`"${x.replace(/"/g,'""')}"`:x).join(",")).join("\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=`${ORG.name.replace(/[^\w ]+/g,"").trim()||"team"} progress.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}});
+async function orgAfterLogin(){if(!orgOn()||!USER)return;ORG=null;await loadOrg(true);const pj=PENDINGJOIN();if(pj&&ORG&&ORG.none&&location.hash!=="#team")location.hash="team";else if(location.hash==="#team"||location.hash.startsWith("#join-"))renderTeam();}
 
 /* ---------- start ---------- */
 renderAccount();if(SBMODE)initSB();else if(APIMODE)initAPI();
