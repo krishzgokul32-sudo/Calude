@@ -1413,10 +1413,10 @@ let LM=1,LIND="all",LQ="",LQZ=null,LWALK=null;
 const LENS=()=>window.FDE_LENS;
 const indB=k=>{const i=LENS().IND[k]||[k,""];return `<span class="ln-ind" data-i="${k}">${i[1]} ${esc(i[0])}</span>`;};
 function lensSearch(q){const out=[];LENS().MODS.forEach(M=>M.terms.forEach(t=>{const s=(t[0]+" "+t[1]+" "+t[2]+" "+t[3].map(e=>e[1]).join(" ")).toLowerCase();if(s.includes(q))out.push([M.m,t]);}));return out.slice(0,30);}
-function renderLens(m){if(!LENS())return;if(m)LM=m;const M=LENS().MODS.find(x=>x.m===LM),C=COURSE[LM-1]||{t:""},I=LENS().IND,q=LQ.trim().toLowerCase();clearTimeout(LWALK);
+function renderLens(m){if(!LENS())return;if(m&&m!==LM)LCODE=0;if(m)LM=m;clearTimeout(LCSTEP);const M=LENS().MODS.find(x=>x.m===LM),C=COURSE[LM-1]||{t:""},I=LENS().IND,q=LQ.trim().toLowerCase();clearTimeout(LWALK);
  const termCard=(t,k)=>{const ex=t[3],hit=LIND==="all"||ex.some(e=>e[0]===LIND);return `<article class="ln-term${hit?"":" dim"}"><div class="ln-th"><h3>${esc(t[0])}</h3>${window.FDEV&&FDEV.ok?`<button class="say" data-act="lnsay" data-k="${k}" aria-label="Listen to ${esc(t[0])}">&#128266;</button>`:""}</div>
   <p class="ln-mean">${esc(t[1])}</p><p class="ln-how"><b>How it works:</b> ${esc(t[2])}</p>
-  <ul class="ln-ex">${ex.map(e=>`<li class="${LIND==="all"||e[0]===LIND?"":"off"}">${indB(e[0])}<span>${esc(e[1])}</span></li>`).join("")}</ul>${hit?"":`<p class="ln-none">No ${esc(I[LIND][0])} example for this term yet.</p>`}</article>`;};
+  <ul class="ln-ex">${ex.map(e=>`<li class="${LIND==="all"||e[0]===LIND?"":"off"}">${indB(e[0])}<span>${esc(e[1])}</span></li>`).join("")}</ul>${hit?"":`<p class="ln-none">No ${esc(I[LIND][0])} example for this term yet.</p>`}${LCX()&&LCX().M[M.m]?`<button class="lc-see" data-act="lcshow" data-k="${k}">&lt;/&gt; See it in code &rarr;</button>`:""}</article>`;};
  const inIndustry=LIND==="all"?[]:LENS().MODS.filter(x=>x.solve.ind===LIND);
  $("#main").innerHTML=`<section class="band ln-hero"><div class="wrap"><p class="kick">Version 2 &middot; Business Lens</p><h1>Every module's language, in every business</h1>
   <p class="lead">Each module has its own terms - Python talks about variables and loops, SQL about joins and indexes, Linux about processes and permissions. Here every term is explained: <b>what it means</b>, <b>how it works logically</b>, and <b>how real businesses use it</b> - banks, shops, hospitals, factories, telecoms, insurers, schools, airlines and government, not only logistics.</p>
@@ -1428,6 +1428,7 @@ function renderLens(m){if(!LENS())return;if(m)LM=m;const M=LENS().MODS.find(x=>x
    <p class="crumb" style="margin:0">Module ${LM} &middot; Business Lens</p><h2 style="margin:4px 0 6px">${esc(C.t)}</h2><p class="ln-idea">${esc(M.idea)}</p>
    ${inIndustry.length?`<p class="ln-strip">Full ${esc(I[LIND][0])} solutions: ${inIndustry.map(x=>`<button class="ex-chip" data-act="lnmod" data-m="${x.m}"><span class="ex-id">M${x.m}</span>${esc(x.solve.title)}</button>`).join("")}</p>`:""}
    <h3 class="ln-sh">Key terms (${M.terms.length})</h3><div class="ln-terms">${M.terms.map(termCard).join("")}</div>
+   ${lensCodeHTML(M)}
    <div class="ln-two"><section class="ln-box"><h3>&#9889; How it performs</h3><ul>${M.perf.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></section><section class="ln-box"><h3>&#129517; How it's managed</h3><ul>${M.manage.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></section></div>
    <section class="ln-solve"><div class="ln-sh2"><span class="kick" style="margin:0">Logical solution</span>${indB(M.solve.ind)}</div><h3>${esc(M.solve.title)}</h3><p class="ln-prob"><b>Problem:</b> ${esc(M.solve.problem)}</p>
     <ol class="ln-steps">${M.solve.steps.map((s,i)=>`<li data-s="${i}"><span class="ln-n">${i+1}</span><span>${esc(s)}</span></li>`).join("")}</ol>
@@ -1450,6 +1451,36 @@ Object.assign(acts,{
   const q=sh(M.terms).slice(0,4).map(t=>{const ex=sh(t[3])[0];return {ex,ans:t[0],opts:sh([t[0],...sh(names.filter(n=>n!==t[0])).slice(0,3)])};});LQZ={q,i:0,score:0};lnQuizDraw();$("#lnquiz").scrollIntoView({behavior:"smooth",block:"nearest"});},
  lnans(b){const Z=LQZ,it=Z.q[Z.i],pick=it.opts[+b.dataset.k],ok=pick===it.ans;if(ok)Z.score++;
   $$("#lnquiz [data-act=lnans]").forEach((x,k)=>{x.disabled=true;if(it.opts[k]===it.ans)x.classList.add("ok");else if(x===b)x.classList.add("no");});setTimeout(()=>{Z.i++;lnQuizDraw();},ok?700:1400);}});
+
+/* ---------- V2 Business Lens: code lab - how each term works, line by line ---------- */
+let LCODE=0,LCSTEP=null;
+const LCX=()=>window.FDE_LENS_CODE;
+const LANGN={python:"Python",sql:"SQL",bash:"Bash / Linux shell",http:"HTTP",diff:"Code review diff",text:"Design sketch",dockerfile:"Dockerfile",hcl:"Terraform (HCL)",nginx:"Nginx config",yaml:"YAML"};
+function lensCodeHTML(M){const X=LCX()&&LCX().M[M.m];if(!X)return "";const k=Math.min(LCODE,X.length-1),E=X[k],t=M.terms[k];
+ return `<section class="lc" id="lcode"><div class="lc-head"><h3>&lt;/&gt; See it in code</h3><p class="lead">How each term actually works - every line explained. ${E.run?"This one runs live in your browser.":"Shown with its real output."}</p></div>
+ <div class="lc-tabs" role="tablist">${M.terms.map((x,i)=>`<button role="tab" aria-selected="${i===k}" class="${i===k?"on":""}" data-act="lctab" data-k="${i}">${esc(x[0])}</button>`).join("")}</div>
+ <div class="lc-box"><div class="lc-bar"><b>${esc(t[0])}</b><span class="lc-lang">${esc(LANGN[E.l]||E.l)}</span><span class="sp"></span><button class="sm" data-act="lcstep">&#9654; Step through</button>${E.run?`<button class="sm run" data-act="lcrun">Run &#9656;</button>`:""}<button class="sm" data-act="lccopy">Copy</button></div>
+  <p class="lc-what"><b>The idea:</b> ${esc(t[1])} ${esc(t[2])}</p>
+  <ol class="lc-lines">${E.lines.map((p,i)=>`<li class="${p[1]?"has":""}" data-i="${i}"><span class="lc-no">${i+1}</span><code>${E.l==="python"?(hl(p[0])||" "):esc(p[0])||" "}</code>${p[1]?`<span class="lc-note">${esc(p[1])}</span>`:"<span></span>"}</li>`).join("")}</ol>
+  <div class="lc-outw"><p class="vz-h">${E.run?"Output (press Run to see it live)":"Output"}</p><pre class="lc-out">${esc(E.o||"(no output)")}</pre></div></div></section>`;}
+function lensCodeRun(btn){const M=LENS().MODS.find(x=>x.m===LM),E=LCX().M[M.m][LCODE],code=E.lines.map(p=>p[0]).join("\n"),out=$(".lc-out");
+ btn.disabled=true;out.textContent="Running...";markDay();
+ const prog=E.l==="sql"?LCX().runner.replace("__SETUP__",JSON.stringify(LCX().setup)).replace("__CODE__",JSON.stringify(code)):code;
+ runPy(prog,"").then(r=>{out.textContent=(r||"").trimEnd()||"(no output)";$(".lc-outw .vz-h").textContent="Live output";out.classList.add("flash");setTimeout(()=>out.classList.remove("flash"),900);}).catch(()=>{out.textContent="Could not run here - the expected output is:\n"+E.o;}).finally(()=>btn.disabled=false);}
+Object.assign(acts,{
+ lctab(b){LCODE=+b.dataset.k;clearTimeout(LCSTEP);if(window.FDEV)FDEV.stop();const M=LENS().MODS.find(x=>x.m===LM);$("#lcode").outerHTML=lensCodeHTML(M);},
+ lcshow(b){LCODE=+b.dataset.k;const M=LENS().MODS.find(x=>x.m===LM);$("#lcode").outerHTML=lensCodeHTML(M);$("#lcode").scrollIntoView({behavior:"smooth",block:"start"});},
+ lcrun(b){lensCodeRun(b);},
+ lccopy(){const M=LENS().MODS.find(x=>x.m===LM),E=LCX().M[M.m][LCODE];navigator.clipboard&&navigator.clipboard.writeText(E.lines.map(p=>p[0]).join("\n")).then(()=>toast("Code copied"));},
+ lcstep(b){const M=LENS().MODS.find(x=>x.m===LM),E=LCX().M[M.m][LCODE],rows=$$(".lc-lines li");clearTimeout(LCSTEP);if(window.FDEV)FDEV.stop();
+  if(b.dataset.on){delete b.dataset.on;b.innerHTML="&#9654; Step through";rows.forEach(r=>r.classList.remove("on","done"));return;}
+  b.dataset.on=1;b.innerHTML="&#9632; Stop";let i=-1;$(".lc-outw").classList.remove("show");
+  const next=()=>{i++;rows.forEach((r,j)=>{r.classList.toggle("on",j===i);r.classList.toggle("done",j<i);});
+   if(i>=rows.length){delete b.dataset.on;b.innerHTML="&#9654; Step through";$(".lc-outw").classList.add("show");if(window.FDEV&&FDEV.on)FDEV.speak("And the output is: "+E.o.split("\n").slice(0,3).join(". "));return;}
+   const p=E.lines[i];if(!p[1]&&!p[0].trim()){LCSTEP=setTimeout(next,150);return;}
+   const say=p[1]?`Line ${i+1}. ${p[1]}`:"";const cur=rows[i];if(cur&&cur.scrollIntoView){const L=$(".lc-lines");if(L.scrollHeight>L.clientHeight)L.scrollTop=cur.offsetTop-L.clientHeight/2;}
+   (say&&window.FDEV&&FDEV.on?FDEV.speak(say):new Promise(r=>setTimeout(r,p[1]?1300+p[1].length*28:450))).then(()=>{if(b.dataset.on)LCSTEP=setTimeout(next,250);});};
+  next();}});
 
 /* ---------- start ---------- */
 renderAccount();if(SBMODE)initSB();else if(APIMODE)initAPI();
