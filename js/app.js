@@ -314,6 +314,7 @@ function route(){const h=location.hash||"#home";let m;
  else if(h==="#papers"){cur=null;curL=null;setLayout(true,"papers");renderPapers();}
  else if(h==="#theatre"){cur=null;curL=null;setLayout(true,"theatre");renderTheatre();}
  else if(h==="#goals"){cur=null;curL=null;setLayout(true,"goals");renderGoals();}
+ else if((m=/^#lens(?:-(\d+))?$/.exec(h))&&window.FDE_LENS){cur=null;curL=null;setLayout(true,"lens");renderLens(m[1]?Math.min(17,Math.max(1,+m[1])):null);}
  else if(h==="#cases"&&window.FDEX){cur=null;curL=null;setLayout(true,"cases");renderCases();}
  else if(h==="#explorer"&&window.FDEX){cur=null;curL=null;setLayout(true,"explorer");renderExplorer(null);}
  else if((m=/^#ex-(\d+)-(\d+)$/.exec(h))&&window.FDEX&&FDEX.get(m[1]+"."+m[2])){cur=null;curL=null;setLayout(true,"explorer");renderExplorer(m[1]+"."+m[2]);}
@@ -606,6 +607,7 @@ function renderHome(){const d=doneCount(),p=pctAll(),nx=nextLesson();const atl=[
   <a class="tcard reveal" href="#sql"><span class="tico">${TICON[1]}</span><h3>SQL Lab</h3><p style="margin:0;color:var(--mut)">${LABS.SQLEX.length} exercises on a freight database: shipments, invoices, carriers. Run queries and check results.</p><div class="pmeta"><span>${Object.values(P.sql||{}).filter(Boolean).length} of ${LABS.SQLEX.length} solved</span></div></a>
   <a class="tcard reveal" href="#practice"><span class="tico">${TICON[0]}</span><h3>Coding practice</h3><p style="margin:0;color:var(--mut)">${LABS.PROBLEMS.length} interview problems with hidden tests, step-by-step hints and brute-force vs optimal solutions.</p><div class="pmeta"><span>${Object.values(P.prac||{}).filter(s=>s.solved).length} of ${LABS.PROBLEMS.length} solved</span></div></a>
   <a class="tcard reveal" href="#goals"><span class="tico">${TICON[5]}</span><h3>Goal Planner</h3><p style="margin:0;color:var(--mut)">Set goals for each area of life, break them into monthly milestones and weekly actions, and watch your career goal tick itself as you finish lessons.</p><div class="pmeta"><span>${(P.goals||[]).length} goals &middot; ready-made 6-month plans</span></div></a>
+  <a class="tcard reveal" href="#lens"><span class="tico">${TICON[1]||TICON[0]}</span><h3>Business Lens <small class="ln-v2">V2</small></h3><p style="margin:0;color:var(--mut)">Every module's own terms - Python, SQL, Linux, APIs, AI and more - explained with how they work and how banks, shops, hospitals, factories and governments use them.</p><div class="pmeta"><span>17 modules &middot; 102 terms &middot; 10 industries</span></div></a>
   <a class="tcard reveal" href="#cases"><span class="tico">${TICON[6]||TICON[0]}</span><h3>Business Cases</h3><p style="margin:0;color:var(--mut)">All 17 modules solved as real business problems - Order-to-Cash, 3-way match, detention billing, auto-scaling, PII masking and more - with YES/NO business rules and runnable logic.</p><div class="pmeta"><span>${window.FDEX?FDEX.list.filter(f=>/^B/.test(f.id)).length:0} cases &middot; every module</span></div></a>
   <a class="tcard reveal" href="#explorer"><span class="tico">${TICON[4]}</span><h3>Concept Explorer</h3><p style="margin:0;color:var(--mut)">Every lesson - and ${window.FDEX?FDEX.list.filter(f=>/^B/.test(f.id)).length:0} business cases like Order-to-Cash and 3-way match - as an animated system map with business rules, narration and Exam mode.</p><div class="pmeta"><span>${window.FDEX?FDEX.list.length:0} animated flows &middot; Ctrl+K to search</span></div></a>
   <a class="tcard reveal" href="#theatre"><span class="tico">${TICON[3]}</span><h3>3D Code Theatre</h3><p style="margin:0;color:var(--mut)">Watch every line, condition and variable run as an animated 3D scene - loops, ifs, functions and all.</p><div class="pmeta"><span>5 guided examples + your own code</span></div></a>
@@ -1405,6 +1407,49 @@ function renderCases(){const B=FDEX.list.filter(isBiz),deps=[...new Set(B.map(f=
    ${f.o?`<p class="cs-imp"><span>${esc(f.o.before)}</span> &rarr; <span>${esc(f.o.after)}</span></p>${f.o.kpi?`<span class="fx-kpi cs-kpi">${esc(f.o.kpi)}</span>`:""}`:""}
    <span class="cs-go">Watch, run &amp; explain &rarr;</span></a>`;}).join("")}</section>`;}).join("")}</div>`,1240)}`;}
 Object.assign(acts,{casedep(b){CASEDEP=b.dataset.k;renderCases();}});
+
+/* ---------- V2 Business Lens: module terminology across industries (separate from lessons & business cases) ---------- */
+let LM=1,LIND="all",LQ="",LQZ=null,LWALK=null;
+const LENS=()=>window.FDE_LENS;
+const indB=k=>{const i=LENS().IND[k]||[k,""];return `<span class="ln-ind" data-i="${k}">${i[1]} ${esc(i[0])}</span>`;};
+function lensSearch(q){const out=[];LENS().MODS.forEach(M=>M.terms.forEach(t=>{const s=(t[0]+" "+t[1]+" "+t[2]+" "+t[3].map(e=>e[1]).join(" ")).toLowerCase();if(s.includes(q))out.push([M.m,t]);}));return out.slice(0,30);}
+function renderLens(m){if(!LENS())return;if(m)LM=m;const M=LENS().MODS.find(x=>x.m===LM),C=COURSE[LM-1]||{t:""},I=LENS().IND,q=LQ.trim().toLowerCase();clearTimeout(LWALK);
+ const termCard=(t,k)=>{const ex=t[3],hit=LIND==="all"||ex.some(e=>e[0]===LIND);return `<article class="ln-term${hit?"":" dim"}"><div class="ln-th"><h3>${esc(t[0])}</h3>${window.FDEV&&FDEV.ok?`<button class="say" data-act="lnsay" data-k="${k}" aria-label="Listen to ${esc(t[0])}">&#128266;</button>`:""}</div>
+  <p class="ln-mean">${esc(t[1])}</p><p class="ln-how"><b>How it works:</b> ${esc(t[2])}</p>
+  <ul class="ln-ex">${ex.map(e=>`<li class="${LIND==="all"||e[0]===LIND?"":"off"}">${indB(e[0])}<span>${esc(e[1])}</span></li>`).join("")}</ul>${hit?"":`<p class="ln-none">No ${esc(I[LIND][0])} example for this term yet.</p>`}</article>`;};
+ const inIndustry=LIND==="all"?[]:LENS().MODS.filter(x=>x.solve.ind===LIND);
+ $("#main").innerHTML=`<section class="band ln-hero"><div class="wrap"><p class="kick">Version 2 &middot; Business Lens</p><h1>Every module's language, in every business</h1>
+  <p class="lead">Each module has its own terms - Python talks about variables and loops, SQL about joins and indexes, Linux about processes and permissions. Here every term is explained: <b>what it means</b>, <b>how it works logically</b>, and <b>how real businesses use it</b> - banks, shops, hospitals, factories, telecoms, insurers, schools, airlines and government, not only logistics.</p>
+  <div class="ln-inds" role="group" aria-label="Pick an industry"><button class="${LIND==="all"?"on":""}" data-act="lnind" data-k="all">All industries</button>${Object.entries(I).map(([k,[n,e]])=>`<button class="${LIND===k?"on":""}" data-act="lnind" data-k="${k}">${e} ${esc(n)}</button>`).join("")}</div>
+  <input class="ex-q ln-q" type="search" placeholder="Search any term in any module - e.g. index, webhook, drift" value="${esc(LQ)}" aria-label="Search terms"></div></section>
+ <section class="band" style="padding-top:18px"><div class="wrap ln-grid">
+  <nav class="ln-mods" aria-label="Modules">${LENS().MODS.map(x=>`<button class="${x.m===LM?"on":""}" data-act="lnmod" data-m="${x.m}"><span class="cs-num">${x.m}</span><span>${esc((COURSE[x.m-1]||{}).t||"")}</span></button>`).join("")}</nav>
+  <div class="ln-main">${q?`<h2>Search: "${esc(LQ)}"</h2>${lensSearch(q).map(([mm,t])=>`<button class="ln-hit" data-act="lnmod" data-m="${mm}"><span class="cs-num">${mm}</span><span><b>${esc(t[0])}</b> - ${esc(t[1])}<small>${esc((COURSE[mm-1]||{}).t||"")}</small></span></button>`).join("")||'<p class="lead">No term found. Try another word.</p>'}`:`
+   <p class="crumb" style="margin:0">Module ${LM} &middot; Business Lens</p><h2 style="margin:4px 0 6px">${esc(C.t)}</h2><p class="ln-idea">${esc(M.idea)}</p>
+   ${inIndustry.length?`<p class="ln-strip">Full ${esc(I[LIND][0])} solutions: ${inIndustry.map(x=>`<button class="ex-chip" data-act="lnmod" data-m="${x.m}"><span class="ex-id">M${x.m}</span>${esc(x.solve.title)}</button>`).join("")}</p>`:""}
+   <h3 class="ln-sh">Key terms (${M.terms.length})</h3><div class="ln-terms">${M.terms.map(termCard).join("")}</div>
+   <div class="ln-two"><section class="ln-box"><h3>&#9889; How it performs</h3><ul>${M.perf.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></section><section class="ln-box"><h3>&#129517; How it's managed</h3><ul>${M.manage.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></section></div>
+   <section class="ln-solve"><div class="ln-sh2"><span class="kick" style="margin:0">Logical solution</span>${indB(M.solve.ind)}</div><h3>${esc(M.solve.title)}</h3><p class="ln-prob"><b>Problem:</b> ${esc(M.solve.problem)}</p>
+    <ol class="ln-steps">${M.solve.steps.map((s,i)=>`<li data-s="${i}"><span class="ln-n">${i+1}</span><span>${esc(s)}</span></li>`).join("")}</ol>
+    <p class="ln-res"><b>Result:</b> ${esc(M.solve.result)}</p><div class="acts"><button class="pri" data-act="lnwalk">&#9654; Walk me through it</button><button data-act="lnquiz">Quick check: 4 questions</button></div><div id="lnquiz"></div></section>
+   <div class="acts" style="margin-top:20px">${LM>1?`<button data-act="lnmod" data-m="${LM-1}">&larr; Module ${LM-1}</button>`:""}${LM<LENS().MODS.length?`<button class="pri" data-act="lnmod" data-m="${LM+1}">Module ${LM+1} &rarr;</button>`:""}</div>`}</div></div></section>`;
+ const nav=$(".ln-mods"),on=$(".ln-mods .on");if(nav&&on){if(nav.scrollWidth>nav.clientWidth)nav.scrollLeft=on.offsetLeft-nav.clientWidth/2+on.clientWidth/2;else if(nav.scrollHeight>nav.clientHeight)nav.scrollTop=on.offsetTop-nav.clientHeight/2;}
+ const s=$(".ln-q");s.oninput=()=>{LQ=s.value;const pos=s.selectionStart;renderLens();const n=$(".ln-q");n.focus();n.setSelectionRange(pos,pos);};}
+function lnQuizDraw(){const Z=LQZ,box=$("#lnquiz");if(!box||!Z)return;if(Z.i>=Z.q.length){const perfect=Z.score===Z.q.length;box.innerHTML=`<p class="ln-qend">You got <b>${Z.score}/${Z.q.length}</b>. ${perfect?"Perfect - you speak this module's language!":"Read the term cards again and retry."}</p>`;if(perfect&&!Z.xp){Z.xp=1;addXP(10,"Business Lens check");P.lens=P.lens||{};P.lens[LM]=1;save();}return;}
+ const it=Z.q[Z.i];box.innerHTML=`<div class="ln-qz"><p class="ln-qh">Question ${Z.i+1} of ${Z.q.length}: which term is this?</p><p class="ln-qt">${indB(it.ex[0])} ${esc(it.ex[1])}</p><div class="fx-opts">${it.opts.map((o,k)=>`<button data-act="lnans" data-k="${k}">${esc(o)}</button>`).join("")}</div></div>`;}
+Object.assign(acts,{
+ lnmod(b){LM=+b.dataset.m;LQ="";LQZ=null;location.hash="#lens-"+LM;window.scrollTo({top:0,behavior:"smooth"});},
+ lnind(b){LIND=b.dataset.k;renderLens();},
+ lnsay(b){const t=LENS().MODS.find(x=>x.m===LM).terms[+b.dataset.k];FDEV.speak(`${t[0]}. ${t[1]} How it works: ${t[2]} In business: ${t[3].map(e=>LENS().IND[e[0]][0]+": "+e[1]).join(". ")}.`,{force:true});},
+ lnwalk(b){const M=LENS().MODS.find(x=>x.m===LM),li=$$(".ln-steps li");clearTimeout(LWALK);if(window.FDEV)FDEV.stop();let i=-1;b.textContent="Walking through...";
+  const next=()=>{li.forEach((x,j)=>{x.classList.toggle("on",j===i+1);x.classList.toggle("done",j<=i);});i++;if(i>=li.length){b.innerHTML="&#9654; Walk me through it";$(".ln-res").classList.add("on");if(window.FDEV&&FDEV.on)FDEV.speak("Result: "+M.solve.result);return;}
+   const txt=(i===0?`Problem: ${M.solve.problem} `:"")+`Step ${i+1}. ${M.solve.steps[i]}`;
+   (window.FDEV&&FDEV.on?FDEV.speak(txt):new Promise(r=>setTimeout(r,1500+M.solve.steps[i].length*25))).then(()=>{if(b.isConnected)LWALK=setTimeout(next,300);});};
+  $(".ln-res").classList.remove("on");next();},
+ lnquiz(){const M=LENS().MODS.find(x=>x.m===LM),names=M.terms.map(t=>t[0]),sh=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
+  const q=sh(M.terms).slice(0,4).map(t=>{const ex=sh(t[3])[0];return {ex,ans:t[0],opts:sh([t[0],...sh(names.filter(n=>n!==t[0])).slice(0,3)])};});LQZ={q,i:0,score:0};lnQuizDraw();$("#lnquiz").scrollIntoView({behavior:"smooth",block:"nearest"});},
+ lnans(b){const Z=LQZ,it=Z.q[Z.i],pick=it.opts[+b.dataset.k],ok=pick===it.ans;if(ok)Z.score++;
+  $$("#lnquiz [data-act=lnans]").forEach((x,k)=>{x.disabled=true;if(it.opts[k]===it.ans)x.classList.add("ok");else if(x===b)x.classList.add("no");});setTimeout(()=>{Z.i++;lnQuizDraw();},ok?700:1400);}});
 
 /* ---------- start ---------- */
 renderAccount();if(SBMODE)initSB();else if(APIMODE)initAPI();
